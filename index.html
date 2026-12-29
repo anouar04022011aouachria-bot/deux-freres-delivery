@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>توصيل Deux Frères</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --acc:#f59e0b; --ok:#10b981; --bad:#ef4444; --txt:#f8fafc; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--txt); padding:14px; }
+    .box { max-width:980px; margin:0 auto; }
+    .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
+    input,select,button { padding:9px 11px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:var(--txt); }
+    button { background:var(--acc); color:#000; font-weight:700; border:none; cursor:pointer; }
+    button.sec { background:#334155; color:var(--txt); }
+    button.ok { background:var(--ok); color:#000; }
+    button.bad { background:var(--bad); color:#fff; }
+    .banner { background:#b45309; color:#fff; padding:10px 12px; border-radius:10px; margin-bottom:12px; display:none; }
+    .badge { padding:3px 8px; border-radius:999px; font-size:12px; background:#334155; }
+    .hidden { display:none; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th,td { border-bottom:1px solid #334155; padding:8px; text-align:right; }
+  </style>
+</head>
+<body>
+<div class="box">
+  <div id="promoBanner" class="banner"></div>
+
+  <div class="card row">
+    <strong>Deux Frères Delivery</strong>
+    <button class="sec" onclick="switchView('user')">واجهة السائق/المتعامل</button>
+    <button class="sec" onclick="switchView('admin')">لوحة الإدارة</button>
+    <span id="clock24" class="badge"></span>
+  </div>
+
+  <!-- واجهة المستخدم -->
+  <div id="userView">
+    <div id="authCard" class="card">
+      <h3>التسجيل / الدخول برقم الهاتف و PIN</h3>
+      <div class="row">
+        <input id="uName" placeholder="الاسم (للتسجيل)" />
+        <input id="uPhone" placeholder="رقم الهاتف (مثال 0550...)" />
+        <input id="uPin" type="password" placeholder="رمز PIN (4-6 أرقام)" />
+        <button onclick="registerUser()">تسجيل جديد</button>
+        <button class="ok" onclick="loginUser()">دخول</button>
+      </div>
+      <div id="waActivateBox" class="row hidden" style="margin-top:10px;">
+        <span class="badge">الحساب قيد التفعيل</span>
+        <a id="waActivateLink" target="_blank"><button class="ok">إرسال طلب التفعيل عبر واتساب</button></a>
+      </div>
+    </div>
+
+    <div id="userApp" class="card hidden">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <strong id="uGreeting"></strong>
+          <span id="uPointsBadge" class="badge"></span>
+          <span id="uLoyalBadge" class="badge"></span>
+        </div>
+        <div class="row">
+          <button id="availBtn" onclick="toggleAvail()">حالتي: متاح</button>
+          <button class="sec" onclick="logoutUser()">خروج</button>
+        </div>
+      </div>
+
+      <hr style="border-color:#334155; margin:12px 0;" />
+      <div class="row" style="margin-bottom:10px;">
+        <button class="sec" onclick="filterMenu('all')">الكل</button>
+        <button class="sec" onclick="filterMenu('food')">مأكولات</button>
+        <button class="sec" onclick="filterMenu('drinks')">مشروبات</button>
+        <button class="sec" onclick="filterMenu('dessert')">تحلية</button>
+      </div>
+      <div id="menuGrid" class="grid"></div>
+
+      <div class="card" style="background:#0f172a; margin-top:12px;">
+        <h4>السلة وطلب الاستبدال</h4>
+        <div id="cartList"></div>
+        <div class="row" style="margin-top:8px;">
+          <button class="ok" onclick="submitOrder()">إرسال الطلب</button>
+          <button class="sec" onclick="requestRedeem()">طلب استبدال النقاط</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- لوحة الإدارة -->
+  <div id="adminView" class="hidden">
+    <div id="adminLoginCard" class="card">
+      <h3>دخول الإدارة</h3>
+      <div class="row">
+        <input id="adminPinInput" type="password" placeholder="رمز PIN للإدارة" />
+        <button onclick="adminLogin()">دخول الإدارة</button>
+      </div>
+    </div>
+
+    <div id="adminPanel" class="hidden">
+      <div class="card">
+        <h3>تغيير رمز PIN للإدارة</h3>
+        <div class="row">
+          <input id="oldAdminPin" type="password" placeholder="الرمز الحالي" />
+          <input id="newAdminPin" type="password" placeholder="الرمز الجديد (4 أرقام+)" />
+          <button class="ok" onclick="changeAdminPin()">حفظ الرمز الجديد</button>
+        </div>
+        <div id="adminPinStatus" class="badge" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>نشر عرض / تخفيض فوري</h3>
+        <div class="row">
+          <input id="promoText" style="flex:1" placeholder="نص التخفيض (مثال: خصم 20% اليوم على المشويات)" />
+          <button onclick="savePromo()">نشر العرض</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>إدارة القائمة (مأكولات / مشروبات / تحلية)</h3>
+        <div class="row">
+          <select id="mCat">
+            <option value="food">مأكولات</option>
+            <option value="drinks">مشروبات</option>
+            <option value="dessert">تحلية</option>
+          </select>
+          <input id="mName" placeholder="اسم الصنف" />
+          <input id="mPrice" type="number" placeholder="السعر" />
+          <button onclick="addMenuItem()">إضافة صنف</button>
+        </div>
+        <div id="adminMenuList" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>المتعاملون والسائقون (المتاحون + الولاء + التفعيل)</h3>
+        <table>
+          <thead><tr><th>الاسم</th><th>الهاتف</th><th>الحالة</th><th>الطلبات</th><th>النقاط</th><th>إجراءات</th></tr></thead>
+          <tbody id="usersTable"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>الطلبات</h3>
+        <table>
+          <thead><tr><th>الهاتف</th><th>المجموع</th><th>الوقت</th><th>الحالة</th><th>إجراء</th></tr></thead>
+          <tbody id="ordersTable"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>طلبات استبدال النقاط</h3>
+        <table>
+          <thead><tr><th>الهاتف</th><th>النقاط</th><th>الوقت</th><th>الحالة</th><th>إجراء</th></tr></thead>
+          <tbody id="redeemsTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
+  import { getDatabase, ref, set, get, update, push, onValue } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyB-Kli0RX5x-HyJ5-3pi9Kqzm4_mbFW1c",
+    authDomain: "deux-freres-delivery.firebaseapp.com",
+    databaseURL: "https://deux-freres-delivery-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "deux-freres-delivery",
+    storageBucket: "deux-freres-delivery.firebasestorage.app",
+    messagingSenderId: "419727664837",
+    appId: "1:419727664837:web:04442d9b7b3804eadf32ac",
+    measurementId: "G-X4MB1B62TL"
+  };
+
+  const SHOP_WHATSAPP = "213791001308";
+  const ADMIN_PIN = "1234"; // يُستخدم لأول دخول فقط إذا لم يكن هناك رمز محفوظ في قاعدة البيانات
+  const POINTS_PER_ORDER = 10;
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  let currentUser = null;
+  let currentFilter = "all";
+  let menuCache = {};
+  let usersCache = {};
+  let cart = [];
+  let currentAdminPinHash = null;
+
+  const now24 = () => new Date().toLocaleTimeString("fr-FR", { hour12:false, hour:"2-digit", minute:"2-digit" });
+  const cleanPhone = (p) => (p || "").replace(/\D/g, "");
+  setInterval(() => { document.getElementById("clock24").textContent = now24(); }, 1000);
+
+  async function hashPin(pin) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pin));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,"0")).join("");
+  }
+
+  window.switchView = (v) => {
+    document.getElementById("userView").classList.toggle("hidden", v !== "user");
+    document.getElementById("adminView").classList.toggle("hidden", v !== "admin");
+  };
+
+  window.registerUser = async () => {
+    const name = document.getElementById("uName").value.trim();
+    const phone = cleanPhone(document.getElementById("uPhone").value);
+    const pin = document.getElementById("uPin").value.trim();
+    if (!name || phone.length < 8 || pin.length < 4) return alert("أدخل الاسم والرقم ورمز PIN");
+    const snap = await get(ref(db, `users/${phone}`));
+    if (snap.exists()) return alert("الرقم مسجل مسبقًا");
+    const pinHash = await hashPin(pin);
+    await set(ref(db, `users/${phone}`), {
+      name, phone, pinHash, status:"pending", availability:"available",
+      points:0, ordersCount:0, updatedAt:now24()
+    });
+    const msg = encodeURIComponent(`طلب تفعيل حساب توصيل: ${name} - ${phone}`);
+    document.getElementById("waActivateLink").href = `https://wa.me/${SHOP_WHATSAPP}?text=${msg}`;
+    document.getElementById("waActivateBox").classList.remove("hidden");
+  };
+
+  window.loginUser = async () => {
+    const phone = cleanPhone(document.getElementById("uPhone").value);
+    const pin = document.getElementById("uPin").value.trim();
+    const snap = await get(ref(db, `users/${phone}`));
+    if (!snap.exists()) return alert("الحساب غير موجود");
+    const u = snap.val();
+    if (u.pinHash !== await hashPin(pin)) return alert("رمز PIN غير صحيح");
+    if (u.status !== "active") {
+      const msg = encodeURIComponent(`طلب تفعيل حساب توصيل: ${u.name} - ${u.phone}`);
+      document.getElementById("waActivateLink").href = `https://wa.me/${SHOP_WHATSAPP}?text=${msg}`;
+      document.getElementById("waActivateBox").classList.remove("hidden");
+      return alert("حسابك بانتظار التفعيل من الإدارة");
+    }
+    currentUser = u;
+    document.getElementById("authCard").classList.add("hidden");
+    document.getElementById("userApp").classList.remove("hidden");
+    renderUserHeader();
+  };
+
+  window.logoutUser = () => { currentUser = null; cart = []; location.reload(); };
+
+  function renderUserHeader() {
+    const u = usersCache[currentUser.phone] || currentUser;
+    document.getElementById("uGreeting").textContent = `مرحبًا ${u.name}`;
+    document.getElementById("uPointsBadge").textContent = `النقاط: ${u.points || 0}`;
+    document.getElementById("uLoyalBadge").textContent = (u.ordersCount || 0) >= 5 ? "متعامل وفي ⭐" : `الطلبات: ${u.ordersCount || 0}`;
+    const btn = document.getElementById("availBtn");
+    btn.textContent = u.availability === "available" ? "حالتي: متاح" : "حالتي: مشغول";
+    btn.className = u.availability === "available" ? "ok" : "bad";
+  }
+
+  window.toggleAvail = async () => {
+    if (!currentUser) return;
+    const u = usersCache[currentUser.phone] || currentUser;
+    const next = u.availability === "available" ? "busy" : "available";
+    await update(ref(db, `users/${u.phone}`), { availability: next, updatedAt: now24() });
+  };
+
+  window.filterMenu = (cat) => { currentFilter = cat; renderMenu(); };
+
+  function renderMenu() {
+    const grid = document.getElementById("menuGrid");
+    grid.innerHTML = "";
+    Object.entries(menuCache).forEach(([id, item]) => {
+      if (item.available === false) return;
+      if (currentFilter !== "all" && item.cat !== currentFilter) return;
+      const div = document.createElement("div");
+      div.className = "card";
+      div.style.background = "#0f172a";
+      div.innerHTML = `<strong>${item.name}</strong><div class="badge">${item.cat}</div><p>${item.price}</p><button onclick="addToCart('${id}')">أضف</button>`;
+      grid.appendChild(div);
+    });
+  }
+
+  window.addToCart = (id) => { cart.push(menuCache[id]); renderCart(); };
+  function renderCart() {
+    const total = cart.reduce((s, i) => s + Number(i.price || 0), 0);
+    document.getElementById("cartList").innerHTML = cart.map(i => i.name).join("، ") + ` — <strong>المجموع: ${total}</strong>`;
+  }
+
+  window.submitOrder = async () => {
+    if (!currentUser || !cart.length) return;
+    const total = cart.reduce((s, i) => s + Number(i.price || 0), 0);
+    await push(ref(db, "orders"), {
+      phone: currentUser.phone, items: cart.map(i => i.name),
+      total, status: "new", time: now24()
+    });
+    cart = []; renderCart(); alert("تم إرسال الطلب بانتظار تأكيد الإدارة");
+  };
+
+  window.requestRedeem = async () => {
+    if (!currentUser) return;
+    const u = usersCache[currentUser.phone] || currentUser;
+    if ((u.points || 0) <= 0) return alert("لا توجد نقاط للاستبدال");
+    await push(ref(db, "redeems"), { phone: u.phone, points: u.points, status: "pending", time: now24() });
+    alert("تم إرسال طلب الاستبدال");
+  };
+
+  window.adminLogin = async () => {
+    const inputPin = document.getElementById("adminPinInput").value.trim();
+    if (!inputPin) return alert("أدخل رمز الإدارة");
+    const inputHash = await hashPin(inputPin);
+    const valid = currentAdminPinHash ? inputHash === currentAdminPinHash : inputPin === ADMIN_PIN;
+    if (!valid) return alert("رمز خاطئ");
+    if (!currentAdminPinHash) {
+      await set(ref(db, "config/adminPin"), { hash: inputHash, updatedAt: now24() });
+    }
+    document.getElementById("adminLoginCard").classList.add("hidden");
+    document.getElementById("adminPanel").classList.remove("hidden");
+  };
+
+  window.changeAdminPin = async () => {
+    const oldPin = document.getElementById("oldAdminPin").value.trim();
+    const newPin = document.getElementById("newAdminPin").value.trim();
+    if (newPin.length < 4) return alert("الرمز الجديد يجب أن يكون 4 أرقام على الأقل");
+    const oldHash = await hashPin(oldPin);
+    const matchesCurrent = currentAdminPinHash ? oldHash === currentAdminPinHash : oldPin === ADMIN_PIN;
+    if (!matchesCurrent) return alert("الرمز الحالي غير صحيح");
+    const newHash = await hashPin(newPin);
+    await set(ref(db, "config/adminPin"), { hash: newHash, updatedAt: now24() });
+    document.getElementById("oldAdminPin").value = "";
+    document.getElementById("newAdminPin").value = "";
+    alert("تم تغيير رمز PIN للإدارة بنجاح");
+  };
+
+  window.savePromo = () => set(ref(db, "announcements/current"), { text: document.getElementById("promoText").value.trim(), time: now24() });
+  window.addMenuItem = () => push(ref(db, "menu"), {
+    cat: document.getElementById("mCat").value,
+    name: document.getElementById("mName").value.trim(),
+    price: Number(document.getElementById("mPrice").value || 0),
+    available: true
+  });
+  window.disableMenuItem = (id) => update(ref(db, `menu/${id}`), { available: false });
+
+  window.activateUser = (phone) => update(ref(db, `users/${phone}`), { status: "active" });
+  window.resetPin = async (phone) => {
+    const p = prompt("أدخل رمز PIN الجديد:");
+    if (!p || p.length < 4) return;
+    await update(ref(db, `users/${phone}`), { pinHash: await hashPin(p) });
+  };
+
+  window.completeOrder = async (id, phone) => {
+    await update(ref(db, `orders/${id}`), { status: "completed" });
+    const u = usersCache[phone];
+    if (u) await update(ref(db, `users/${phone}`), { points: (u.points || 0) + POINTS_PER_ORDER, ordersCount: (u.ordersCount || 0) + 1 });
+  };
+
+  window.payRedeem = async (id, phone) => {
+    await update(ref(db, `redeems/${id}`), { status: "paid" });
+    await update(ref(db, `users/${phone}`), { points: 0 });
+  };
+
+  onValue(ref(db, "config/adminPin"), (s) => {
+    currentAdminPinHash = s.exists() ? s.val().hash : null;
+    const el = document.getElementById("adminPinStatus");
+    if (el && s.exists() && s.val().updatedAt) {
+      el.textContent = `آخر تحديث للرمز: ${s.val().updatedAt}`;
+    }
+  });
+
+  onValue(ref(db, "announcements/current"), (s) => {
+    const b = document.getElementById("promoBanner");
+    if (s.exists() && s.val().text) { b.textContent = `عرض اليوم (${s.val().time}): ${s.val().text}`; b.style.display = "block"; }
+  });
+
+  onValue(ref(db, "menu"), (s) => {
+    menuCache = s.val() || {};
+    renderMenu();
+    document.getElementById("adminMenuList").innerHTML = Object.entries(menuCache).map(([id, m]) =>
+      `<div class="row" style="margin-top:6px;"><span>${m.name} (${m.cat}) - ${m.price} ${m.available === false ? "(متوقف)" : ""}</span><button class="bad" onclick="disableMenuItem('${id}')">إيقاف</button></div>`
+    ).join("");
+  });
+
+  onValue(ref(db, "users"), (s) => {
+    usersCache = s.val() || {};
+    if (currentUser) renderUserHeader();
+    document.getElementById("usersTable").innerHTML = Object.values(usersCache).map(u => `
+      <tr>
+        <td>${u.name} ${u.ordersCount >= 5 ? "⭐" : ""}</td>
+        <td>${u.phone}</td>
+        <td>${u.status} / ${u.availability}</td>
+        <td>${u.ordersCount || 0}</td>
+        <td>${u.points || 0}</td>
+        <td class="row">
+          ${u.status !== "active" ? `<button class="ok" onclick="activateUser('${u.phone}')">تفعيل</button>` : ""}
+          <button class="sec" onclick="resetPin('${u.phone}')">تغيير PIN</button>
+          <a href="tel:${u.phone}"><button class="sec">اتصال</button></a>
+          <a target="_blank" href="https://wa.me/${cleanPhone(u.phone)}"><button class="ok">واتساب</button></a>
+        </td>
+      </tr>`).join("");
+  });
+
+  onValue(ref(db, "orders"), (s) => {
+    const d = s.val() || {};
+    document.getElementById("ordersTable").innerHTML = Object.entries(d).map(([id, o]) => `
+      <tr><td>${o.phone}</td><td>${o.total}</td><td>${o.time}</td><td>${o.status}</td>
+      <td>${o.status !== "completed" ? `<button class="ok" onclick="completeOrder('${id}','${o.phone}')">تأكيد + نقاط</button>` : "مكتمل"}</td></tr>`).join("");
+  });
+
+  onValue(ref(db, "redeems"), (s) => {
+    const d = s.val() || {};
+    document.getElementById("redeemsTable").innerHTML = Object.entries(d).map(([id, r]) => `
+      <tr><td>${r.phone}</td><td>${r.points}</td><td>${r.time}</td><td>${r.status}</td>
+      <td>${r.status !== "paid" ? `<button class="ok" onclick="payRedeem('${id}','${r.phone}')">صرف وتصفير</button>` : "مدفوع"}</td></tr>`).join("");
+  });
+</script>
+</body>
+</html>
