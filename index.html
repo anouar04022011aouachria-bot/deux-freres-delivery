@@ -19,9 +19,10 @@
     button.bad { background:var(--bad); color:#fff; }
     .banner { background:#b45309; color:#fff; padding:10px 12px; border-radius:10px; margin-bottom:12px; display:none; }
     .badge { padding:3px 8px; border-radius:999px; font-size:12px; background:#334155; }
+    .pts-badge { padding:3px 8px; border-radius:999px; font-size:12px; background:#78350f; color:#fde68a; font-weight:700; }
     .hidden { display:none; }
     table { width:100%; border-collapse:collapse; font-size:14px; }
-    th,td { border-bottom:1px solid #334155; padding:8px; text-align:right; }
+    th,td { border-bottom:1px solid #334155; padding:8px; text-align:right; vertical-align:top; }
   </style>
 </head>
 <body>
@@ -56,7 +57,7 @@
       <div class="row" style="justify-content:space-between;">
         <div>
           <strong id="uGreeting"></strong>
-          <span id="uPointsBadge" class="badge"></span>
+          <span id="uPointsBadge" class="pts-badge"></span>
           <span id="uLoyalBadge" class="badge"></span>
         </div>
         <div class="row">
@@ -76,9 +77,10 @@
 
       <div class="card" style="background:#0f172a; margin-top:12px;">
         <h4>السلة وطلب الاستبدال</h4>
-        <div id="cartList"></div>
-        <div class="row" style="margin-top:8px;">
+        <div id="cartList">السلة فارغة</div>
+        <div class="row" style="margin-top:10px;">
           <button class="ok" onclick="submitOrder()">إرسال الطلب</button>
+          <input id="redeemAmountInput" type="number" min="1" placeholder="نقاط للاستبدال (اتركه فارغًا للكل)" style="width:240px;" />
           <button class="sec" onclick="requestRedeem()">طلب استبدال النقاط</button>
         </div>
       </div>
@@ -115,15 +117,16 @@
       </div>
 
       <div class="card">
-        <h3>إدارة القائمة (مأكولات / مشروبات / تحلية)</h3>
+        <h3>إدارة القائمة ونقاط كل أكلة</h3>
         <div class="row">
           <select id="mCat">
             <option value="food">مأكولات</option>
             <option value="drinks">مشروبات</option>
             <option value="dessert">تحلية</option>
           </select>
-          <input id="mName" placeholder="اسم الصنف" />
-          <input id="mPrice" type="number" placeholder="السعر" />
+          <input id="mName" placeholder="اسم الصنف (مثال: طاكوس)" />
+          <input id="mPrice" type="number" min="0" placeholder="السعر" />
+          <input id="mPoints" type="number" min="0" placeholder="نقاط السائق (مثال: 10)" />
           <button onclick="addMenuItem()">إضافة صنف</button>
         </div>
         <div id="adminMenuList" style="margin-top:10px;"></div>
@@ -140,7 +143,7 @@
       <div class="card">
         <h3>الطلبات</h3>
         <table>
-          <thead><tr><th>الهاتف</th><th>المجموع</th><th>الوقت</th><th>الحالة</th><th>إجراء</th></tr></thead>
+          <thead><tr><th>الهاتف</th><th>الأصناف والنقاط</th><th>المجموع</th><th>الوقت</th><th>الحالة</th><th>إجراء</th></tr></thead>
           <tbody id="ordersTable"></tbody>
         </table>
       </div>
@@ -148,7 +151,7 @@
       <div class="card">
         <h3>طلبات استبدال النقاط</h3>
         <table>
-          <thead><tr><th>الهاتف</th><th>النقاط</th><th>الوقت</th><th>الحالة</th><th>إجراء</th></tr></thead>
+          <thead><tr><th>الهاتف</th><th>النقاط المطلوبة</th><th>الوقت</th><th>الحالة</th><th>إجراء</th></tr></thead>
           <tbody id="redeemsTable"></tbody>
         </table>
       </div>
@@ -158,7 +161,7 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
-  import { getDatabase, ref, set, get, update, push, onValue } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
+  import { getDatabase, ref, set, get, update, push, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyB-Kli0RX5x-HyJ5-3pi9Kqzm4_mbFW1c",
@@ -172,8 +175,7 @@
   };
 
   const SHOP_WHATSAPP = "213791001308";
-  const ADMIN_PIN = "1234"; // يُستخدم لأول دخول فقط إذا لم يكن هناك رمز محفوظ في قاعدة البيانات
-  const POINTS_PER_ORDER = 10;
+  const ADMIN_PIN = "1234";
 
   const app = initializeApp(firebaseConfig);
   const db = getDatabase(app);
@@ -182,7 +184,7 @@
   let currentFilter = "all";
   let menuCache = {};
   let usersCache = {};
-  let cart = [];
+  let cart = []; // [{ id, name, price, driverPoints, qty }]
   let currentAdminPinHash = null;
 
   const now24 = () => new Date().toLocaleTimeString("fr-FR", { hour12:false, hour:"2-digit", minute:"2-digit" });
@@ -262,36 +264,107 @@
     Object.entries(menuCache).forEach(([id, item]) => {
       if (item.available === false) return;
       if (currentFilter !== "all" && item.cat !== currentFilter) return;
+      const pts = Number(item.driverPoints || 0);
       const div = document.createElement("div");
       div.className = "card";
       div.style.background = "#0f172a";
-      div.innerHTML = `<strong>${item.name}</strong><div class="badge">${item.cat}</div><p>${item.price}</p><button onclick="addToCart('${id}')">أضف</button>`;
+      div.innerHTML = `
+        <strong>${item.name}</strong>
+        <div class="row" style="margin:6px 0;">
+          <span class="badge">${item.cat}</span>
+          <span class="pts-badge">${pts} نقطة</span>
+        </div>
+        <p style="margin:6px 0 10px;">السعر: ${item.price}</p>
+        <button onclick="addToCart('${id}')">أضف</button>
+      `;
       grid.appendChild(div);
     });
   }
 
-  window.addToCart = (id) => { cart.push(menuCache[id]); renderCart(); };
+  window.addToCart = (id) => {
+    const item = menuCache[id];
+    if (!item) return;
+    const existing = cart.find(c => c.id === id);
+    if (existing) {
+      existing.qty += 1;
+      existing.driverPoints = Number(item.driverPoints || 0);
+      existing.price = Number(item.price || 0);
+    } else {
+      cart.push({
+        id,
+        name: item.name,
+        price: Number(item.price || 0),
+        driverPoints: Number(item.driverPoints || 0),
+        qty: 1
+      });
+    }
+    renderCart();
+  };
+
+  window.removeFromCart = (id) => {
+    cart = cart.filter(c => c.id !== id);
+    renderCart();
+  };
+
   function renderCart() {
-    const total = cart.reduce((s, i) => s + Number(i.price || 0), 0);
-    document.getElementById("cartList").innerHTML = cart.map(i => i.name).join("، ") + ` — <strong>المجموع: ${total}</strong>`;
+    if (!cart.length) {
+      document.getElementById("cartList").innerHTML = "السلة فارغة";
+      return;
+    }
+    const totalPrice = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    const totalPoints = cart.reduce((s, i) => s + i.driverPoints * i.qty, 0);
+    const lines = cart.map(i =>
+      `<span class="badge" style="margin-left:6px;">${i.name} ×${i.qty} (${i.driverPoints * i.qty} نقطة) <button class="sec" style="padding:2px 6px;" onclick="removeFromCart('${i.id}')">×</button></span>`
+    ).join(" ");
+    document.getElementById("cartList").innerHTML =
+      `${lines} — <strong>المجموع: ${totalPrice}</strong> | <span class="pts-badge">إجمالي نقاط الطلب: ${totalPoints}</span>`;
   }
 
   window.submitOrder = async () => {
     if (!currentUser || !cart.length) return;
-    const total = cart.reduce((s, i) => s + Number(i.price || 0), 0);
+    const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    const totalPoints = cart.reduce((s, i) => s + i.driverPoints * i.qty, 0);
+    const itemsSnapshot = cart.map(i => ({
+      id: i.id,
+      name: i.name,
+      price: i.price,
+      qty: i.qty,
+      driverPoints: i.driverPoints,
+      linePoints: i.driverPoints * i.qty
+    }));
+
     await push(ref(db, "orders"), {
-      phone: currentUser.phone, items: cart.map(i => i.name),
-      total, status: "new", time: now24()
+      phone: currentUser.phone,
+      items: itemsSnapshot,
+      total,
+      totalPoints,
+      status: "new",
+      time: now24()
     });
-    cart = []; renderCart(); alert("تم إرسال الطلب بانتظار تأكيد الإدارة");
+    cart = [];
+    renderCart();
+    alert(`تم إرسال الطلب (${totalPoints} نقطة) بانتظار تأكيد الإدارة`);
   };
 
   window.requestRedeem = async () => {
     if (!currentUser) return;
     const u = usersCache[currentUser.phone] || currentUser;
-    if ((u.points || 0) <= 0) return alert("لا توجد نقاط للاستبدال");
-    await push(ref(db, "redeems"), { phone: u.phone, points: u.points, status: "pending", time: now24() });
-    alert("تم إرسال طلب الاستبدال");
+    const balance = Number(u.points || 0);
+    if (balance <= 0) return alert("لا توجد نقاط للاستبدال");
+
+    const rawInput = document.getElementById("redeemAmountInput").value.trim();
+    const requested = rawInput ? Number(rawInput) : balance;
+    if (!Number.isFinite(requested) || requested <= 0) return alert("أدخل عدد نقاط صحيح");
+    if (requested > balance) return alert(`رصيدك الحالي ${balance} نقطة فقط`);
+
+    await push(ref(db, "redeems"), {
+      phone: u.phone,
+      points: requested,
+      status: "pending",
+      time: now24()
+    });
+    document.getElementById("redeemAmountInput").value = "";
+    alert(`تم إرسال طلب استبدال ${requested} نقطة`);
   };
 
   window.adminLogin = async () => {
@@ -322,13 +395,32 @@
   };
 
   window.savePromo = () => set(ref(db, "announcements/current"), { text: document.getElementById("promoText").value.trim(), time: now24() });
-  window.addMenuItem = () => push(ref(db, "menu"), {
-    cat: document.getElementById("mCat").value,
-    name: document.getElementById("mName").value.trim(),
-    price: Number(document.getElementById("mPrice").value || 0),
-    available: true
-  });
+
+  window.addMenuItem = () => {
+    const name = document.getElementById("mName").value.trim();
+    if (!name) return alert("أدخل اسم الصنف");
+    push(ref(db, "menu"), {
+      cat: document.getElementById("mCat").value,
+      name,
+      price: Number(document.getElementById("mPrice").value || 0),
+      driverPoints: Math.max(0, Number(document.getElementById("mPoints").value || 0)),
+      available: true
+    });
+    document.getElementById("mName").value = "";
+    document.getElementById("mPrice").value = "";
+    document.getElementById("mPoints").value = "";
+  };
+
+  window.editMenuPoints = async (id, currentPts) => {
+    const val = prompt("أدخل نقاط السائق الجديدة لهذا الصنف:", String(currentPts || 0));
+    if (val === null) return;
+    const pts = Number(val);
+    if (!Number.isFinite(pts) || pts < 0) return alert("أدخل رقمًا صحيحًا 0 أو أكثر");
+    await update(ref(db, `menu/${id}`), { driverPoints: pts });
+  };
+
   window.disableMenuItem = (id) => update(ref(db, `menu/${id}`), { available: false });
+  window.enableMenuItem = (id) => update(ref(db, `menu/${id}`), { available: true });
 
   window.activateUser = (phone) => update(ref(db, `users/${phone}`), { status: "active" });
   window.resetPin = async (phone) => {
@@ -338,14 +430,65 @@
   };
 
   window.completeOrder = async (id, phone) => {
-    await update(ref(db, `orders/${id}`), { status: "completed" });
-    const u = usersCache[phone];
-    if (u) await update(ref(db, `users/${phone}`), { points: (u.points || 0) + POINTS_PER_ORDER, ordersCount: (u.ordersCount || 0) + 1 });
+    let earnedPoints = 0;
+    const orderTx = await runTransaction(ref(db, `orders/${id}`), (order) => {
+      if (!order) return order;
+      if (order.status === "completed") return order;
+      const itemsPts = Array.isArray(order.items)
+        ? order.items.reduce((s, it) => s + Number(it.linePoints ?? (Number(it.driverPoints || 0) * Number(it.qty || 1))), 0)
+        : 0;
+      earnedPoints = Number(order.totalPoints ?? itemsPts ?? 0);
+      order.status = "completed";
+      order.awardedPoints = earnedPoints;
+      order.completedAt = now24();
+      return order;
+    });
+
+    if (!orderTx.committed || !orderTx.snapshot.exists()) return;
+    if (orderTx.snapshot.val().completedAt !== now24() && earnedPoints === 0) {
+      // تجنب إضافة النقاط إذا كان الطلب مكتملًا مسبقًا
+      const checkSnap = await get(ref(db, `orders/${id}`));
+      if (checkSnap.exists() && checkSnap.val().status === "completed" && checkSnap.val().awardedPoints !== undefined) {
+        return alert("هذا الطلب مكتمل وتمت إضافة نقاطه مسبقًا");
+      }
+    }
+
+    await runTransaction(ref(db, `users/${phone}`), (u) => {
+      if (!u) return u;
+      u.points = Number(u.points || 0) + earnedPoints;
+      u.ordersCount = Number(u.ordersCount || 0) + 1;
+      u.updatedAt = now24();
+      return u;
+    });
   };
 
   window.payRedeem = async (id, phone) => {
-    await update(ref(db, `redeems/${id}`), { status: "paid" });
-    await update(ref(db, `users/${phone}`), { points: 0 });
+    const redeemSnap = await get(ref(db, `redeems/${id}`));
+    if (!redeemSnap.exists()) return;
+    const redeem = redeemSnap.val();
+    if (redeem.status === "paid") return alert("تم صرف هذا الطلب مسبقًا");
+
+    const pointsToDeduct = Number(redeem.points || 0);
+    let actualDeducted = 0;
+
+    await runTransaction(ref(db, `users/${phone}`), (u) => {
+      if (!u) return u;
+      const current = Number(u.points || 0);
+      actualDeducted = Math.min(current, pointsToDeduct);
+      u.points = Math.max(0, current - actualDeducted);
+      u.updatedAt = now24();
+      return u;
+    });
+
+    await update(ref(db, `redeems/${id}`), {
+      status: "paid",
+      deductedPoints: actualDeducted,
+      paidAt: now24()
+    });
+  };
+
+  window.rejectRedeem = async (id) => {
+    await update(ref(db, `redeems/${id}`), { status: "rejected", rejectedAt: now24() });
   };
 
   onValue(ref(db, "config/adminPin"), (s) => {
@@ -364,9 +507,18 @@
   onValue(ref(db, "menu"), (s) => {
     menuCache = s.val() || {};
     renderMenu();
-    document.getElementById("adminMenuList").innerHTML = Object.entries(menuCache).map(([id, m]) =>
-      `<div class="row" style="margin-top:6px;"><span>${m.name} (${m.cat}) - ${m.price} ${m.available === false ? "(متوقف)" : ""}</span><button class="bad" onclick="disableMenuItem('${id}')">إيقاف</button></div>`
-    ).join("");
+    document.getElementById("adminMenuList").innerHTML = Object.entries(menuCache).map(([id, m]) => {
+      const pts = Number(m.driverPoints || 0);
+      return `
+        <div class="row" style="margin-top:6px;">
+          <span>${m.name} (${m.cat}) - السعر: ${m.price} - <strong style="color:#fde68a;">${pts} نقطة</strong> ${m.available === false ? "(متوقف)" : ""}</span>
+          <button class="sec" onclick="editMenuPoints('${id}', ${pts})">تعديل النقاط</button>
+          ${m.available === false
+            ? `<button class="ok" onclick="enableMenuItem('${id}')">تفعيل</button>`
+            : `<button class="bad" onclick="disableMenuItem('${id}')">إيقاف</button>`}
+        </div>
+      `;
+    }).join("");
   });
 
   onValue(ref(db, "users"), (s) => {
@@ -378,7 +530,7 @@
         <td>${u.phone}</td>
         <td>${u.status} / ${u.availability}</td>
         <td>${u.ordersCount || 0}</td>
-        <td>${u.points || 0}</td>
+        <td><strong>${u.points || 0}</strong></td>
         <td class="row">
           ${u.status !== "active" ? `<button class="ok" onclick="activateUser('${u.phone}')">تفعيل</button>` : ""}
           <button class="sec" onclick="resetPin('${u.phone}')">تغيير PIN</button>
@@ -390,17 +542,36 @@
 
   onValue(ref(db, "orders"), (s) => {
     const d = s.val() || {};
-    document.getElementById("ordersTable").innerHTML = Object.entries(d).map(([id, o]) => `
-      <tr><td>${o.phone}</td><td>${o.total}</td><td>${o.time}</td><td>${o.status}</td>
-      <td>${o.status !== "completed" ? `<button class="ok" onclick="completeOrder('${id}','${o.phone}')">تأكيد + نقاط</button>` : "مكتمل"}</td></tr>`).join("");
+    document.getElementById("ordersTable").innerHTML = Object.entries(d).map(([id, o]) => {
+      const itemsText = Array.isArray(o.items)
+        ? o.items.map(it => `${it.name} ×${it.qty || 1} (${it.linePoints ?? ((it.driverPoints || 0) * (it.qty || 1))}ن)`).join("، ")
+        : (o.items || []).join("، ");
+      const pts = Number(o.totalPoints ?? o.awardedPoints ?? 0);
+      return `
+        <tr>
+          <td>${o.phone}</td>
+          <td>${itemsText}<br><span class="pts-badge">نقاط الطلب: ${pts}</span></td>
+          <td>${o.total}</td>
+          <td>${o.time}</td>
+          <td>${o.status}</td>
+          <td>${o.status !== "completed" ? `<button class="ok" onclick="completeOrder('${id}','${o.phone}')">تأكيد + ${pts}ن</button>` : `مكتمل (${o.awardedPoints ?? pts}ن)`}</td>
+        </tr>
+      `;
+    }).join("");
   });
 
   onValue(ref(db, "redeems"), (s) => {
     const d = s.val() || {};
     document.getElementById("redeemsTable").innerHTML = Object.entries(d).map(([id, r]) => `
-      <tr><td>${r.phone}</td><td>${r.points}</td><td>${r.time}</td><td>${r.status}</td>
-      <td>${r.status !== "paid" ? `<button class="ok" onclick="payRedeem('${id}','${r.phone}')">صرف وتصفير</button>` : "مدفوع"}</td></tr>`).join("");
+      <tr>
+        <td>${r.phone}</td>
+        <td><strong>${r.points}</strong></td>
+        <td>${r.time}</td>
+        <td>${r.status}</td>
+        <td class="row">
+          ${r.status === "pending"
+            ? `<button class="ok" onclick="payRedeem('${id}','${r.phone}')">صرف وخصم</button><button class="bad" onclick="rejectRedeem('${id}')">رفض</button>` : r.status === "paid" ? `مدفوع (خصم ${r.deductedPoints ?? r.points}ن)` : "مرفوض"}
+        </td>
+      </tr>`).join("");
   });
 </script>
-</body>
-</html>
