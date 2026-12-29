@@ -20,9 +20,11 @@
     .banner { background:#b45309; color:#fff; padding:10px 12px; border-radius:10px; margin-bottom:12px; display:none; }
     .badge { padding:3px 8px; border-radius:999px; font-size:12px; background:#334155; }
     .pts-badge { padding:3px 8px; border-radius:999px; font-size:12px; background:#78350f; color:#fde68a; font-weight:700; }
-    .hidden { display:none; }
+    .dzd-badge { padding:3px 8px; border-radius:999px; font-size:12px; background:#065f46; color:#a7f3d0; font-weight:700; }
+    .hidden { display:none !important; }
     table { width:100%; border-collapse:collapse; font-size:14px; }
     th,td { border-bottom:1px solid #334155; padding:8px; text-align:right; vertical-align:top; }
+    #brandLogo { cursor:pointer; user-select:none; }
   </style>
 </head>
 <body>
@@ -30,13 +32,13 @@
   <div id="promoBanner" class="banner"></div>
 
   <div class="card row">
-    <strong>Deux Frères Delivery</strong>
-    <button class="sec" onclick="switchView('user')">واجهة السائق/المتعامل</button>
-    <button class="sec" onclick="switchView('admin')">لوحة الإدارة</button>
-    <span id="clock24" class="badge"></span>
+    <strong id="brandLogo">Deux Frères Delivery</strong>
+    <button id="userNavBtn" class="sec hidden" onclick="switchView('user')">واجهة السائق/المتعامل</button>
+    <button id="adminNavBtn" class="sec hidden" onclick="switchView('admin')">لوحة الإدارة</button>
+    <span id="clock24" class="badge" dir="ltr"></span>
   </div>
 
-  <!-- واجهة المستخدم -->
+  <!-- واجهة المستخدم / السائق -->
   <div id="userView">
     <div id="authCard" class="card">
       <h3>التسجيل / الدخول برقم الهاتف و PIN</h3>
@@ -55,9 +57,10 @@
 
     <div id="userApp" class="card hidden">
       <div class="row" style="justify-content:space-between;">
-        <div>
+        <div class="row">
           <strong id="uGreeting"></strong>
           <span id="uPointsBadge" class="pts-badge"></span>
+          <span id="uDzdBadge" class="dzd-badge"></span>
           <span id="uLoyalBadge" class="badge"></span>
         </div>
         <div class="row">
@@ -87,25 +90,36 @@
     </div>
   </div>
 
-  <!-- لوحة الإدارة -->
+  <!-- لوحة الإدارة (مخفية افتراضيًا وتُفتح عبر ?admin=1 أو 5 نقرات على الشعار) -->
   <div id="adminView" class="hidden">
     <div id="adminLoginCard" class="card">
       <h3>دخول الإدارة</h3>
       <div class="row">
-        <input id="adminPinInput" type="password" placeholder="رمز PIN للإدارة" />
+        <input id="adminUserInput" type="text" placeholder="اسم المستخدم" />
+        <input id="adminPassInput" type="password" placeholder="كلمة السر" />
         <button onclick="adminLogin()">دخول الإدارة</button>
       </div>
     </div>
 
     <div id="adminPanel" class="hidden">
       <div class="card">
-        <h3>تغيير رمز PIN للإدارة</h3>
+        <h3>قيمة النقاط بالدينار الجزائري (DZD)</h3>
         <div class="row">
-          <input id="oldAdminPin" type="password" placeholder="الرمز الحالي" />
-          <input id="newAdminPin" type="password" placeholder="الرمز الجديد (4 أرقام+)" />
-          <button class="ok" onclick="changeAdminPin()">حفظ الرمز الجديد</button>
+          <input id="pointRateInput" type="number" min="0" step="0.5" placeholder="قيمة النقطة الواحدة بالدينار" />
+          <button class="ok" onclick="savePointRate()">حفظ قيمة النقطة</button>
+          <span id="currentRateBadge" class="dzd-badge"></span>
         </div>
-        <div id="adminPinStatus" class="badge" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>تغيير بيانات دخول الإدارة</h3>
+        <div class="row">
+          <input id="oldAdminPass" type="password" placeholder="كلمة السر الحالية" />
+          <input id="newAdminUser" type="text" placeholder="اسم المستخدم الجديد" />
+          <input id="newAdminPass" type="password" placeholder="كلمة السر الجديدة (4 أحرف+)" />
+          <button class="ok" onclick="changeAdminCredentials()">حفظ البيانات الجديدة</button>
+        </div>
+        <div id="adminCredStatus" class="badge" style="margin-top:8px;"></div>
       </div>
 
       <div class="card">
@@ -135,7 +149,7 @@
       <div class="card">
         <h3>المتعاملون والسائقون (المتاحون + الولاء + التفعيل)</h3>
         <table>
-          <thead><tr><th>الاسم</th><th>الهاتف</th><th>الحالة</th><th>الطلبات</th><th>النقاط</th><th>إجراءات</th></tr></thead>
+          <thead><tr><th>الاسم</th><th>الهاتف</th><th>الحالة</th><th>الطلبات</th><th>النقاط والقيمة</th><th>إجراءات</th></tr></thead>
           <tbody id="usersTable"></tbody>
         </table>
       </div>
@@ -151,7 +165,7 @@
       <div class="card">
         <h3>طلبات استبدال النقاط</h3>
         <table>
-          <thead><tr><th>الهاتف</th><th>النقاط المطلوبة</th><th>الوقت</th><th>الحالة</th><th>إجراء</th></tr></thead>
+          <thead><tr><th>الهاتف</th><th>النقاط والقيمة</th><th>تاريخ ووقت الطلب</th><th>الحالة وتاريخ الصرف</th><th>إجراء</th></tr></thead>
           <tbody id="redeemsTable"></tbody>
         </table>
       </div>
@@ -175,7 +189,9 @@
   };
 
   const SHOP_WHATSAPP = "213791001308";
-  const ADMIN_PIN = "1234";
+  const DEFAULT_ADMIN_USER = "admin";
+  const DEFAULT_ADMIN_PASS = "2026@DeuxFreres";
+  const DRIVER_SESSION_KEY = "df_driver_phone";
 
   const app = initializeApp(firebaseConfig);
   const db = getDatabase(app);
@@ -184,22 +200,72 @@
   let currentFilter = "all";
   let menuCache = {};
   let usersCache = {};
-  let cart = []; // [{ id, name, price, driverPoints, qty }]
-  let currentAdminPinHash = null;
+  let cart = [];
+  let pointRate = 10;
+  let adminConfigCache = null;
+  let adminAuthenticated = false;
+
+  const isAdminParam = new URLSearchParams(window.location.search).get("admin") === "1";
 
   const now24 = () => new Date().toLocaleTimeString("fr-FR", { hour12:false, hour:"2-digit", minute:"2-digit" });
+  const dateTime24 = () => {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
   const cleanPhone = (p) => (p || "").replace(/\D/g, "");
+  const formatDzd = (pts, rate = pointRate) => (Number(pts || 0) * Number(rate || 0)).toLocaleString("fr-DZ");
+
   setInterval(() => { document.getElementById("clock24").textContent = now24(); }, 1000);
 
-  async function hashPin(pin) {
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pin));
+  async function hashText(txt) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,"0")).join("");
   }
 
+  function openAdminUnlock() {
+    document.getElementById("userNavBtn").classList.remove("hidden");
+    document.getElementById("adminNavBtn").classList.remove("hidden");
+    document.getElementById("userView").classList.add("hidden");
+    document.getElementById("adminView").classList.remove("hidden");
+    document.getElementById("adminLoginCard").classList.toggle("hidden", adminAuthenticated);
+    document.getElementById("adminPanel").classList.toggle("hidden", !adminAuthenticated);
+  }
+
   window.switchView = (v) => {
+    if (v === "admin" && !isAdminParam && !adminAuthenticated && document.getElementById("adminView").classList.contains("hidden")) return;
     document.getElementById("userView").classList.toggle("hidden", v !== "user");
     document.getElementById("adminView").classList.toggle("hidden", v !== "admin");
   };
+
+  let adminTapCount = 0;
+  let adminTapTimer = null;
+  document.getElementById("brandLogo").addEventListener("click", () => {
+    adminTapCount += 1;
+    clearTimeout(adminTapTimer);
+    adminTapTimer = setTimeout(() => { adminTapCount = 0; }, 1800);
+    if (adminTapCount >= 5) {
+      adminTapCount = 0;
+      openAdminUnlock();
+    }
+  });
+
+  if (isAdminParam) {
+    openAdminUnlock();
+  }
+
+  async function restoreDriverSession() {
+    const savedPhone = cleanPhone(localStorage.getItem(DRIVER_SESSION_KEY) || "");
+    if (!savedPhone) return;
+    const snap = await get(ref(db, `users/${savedPhone}`));
+    if (!snap.exists()) return;
+    const u = snap.val();
+    if (u.status !== "active") return;
+    currentUser = u;
+    document.getElementById("authCard").classList.add("hidden");
+    document.getElementById("userApp").classList.remove("hidden");
+    renderUserHeader();
+  }
 
   window.registerUser = async () => {
     const name = document.getElementById("uName").value.trim();
@@ -208,10 +274,10 @@
     if (!name || phone.length < 8 || pin.length < 4) return alert("أدخل الاسم والرقم ورمز PIN");
     const snap = await get(ref(db, `users/${phone}`));
     if (snap.exists()) return alert("الرقم مسجل مسبقًا");
-    const pinHash = await hashPin(pin);
+    const pinHash = await hashText(pin);
     await set(ref(db, `users/${phone}`), {
       name, phone, pinHash, status:"pending", availability:"available",
-      points:0, ordersCount:0, updatedAt:now24()
+      points:0, ordersCount:0, updatedAt:dateTime24()
     });
     const msg = encodeURIComponent(`طلب تفعيل حساب توصيل: ${name} - ${phone}`);
     document.getElementById("waActivateLink").href = `https://wa.me/${SHOP_WHATSAPP}?text=${msg}`;
@@ -224,7 +290,7 @@
     const snap = await get(ref(db, `users/${phone}`));
     if (!snap.exists()) return alert("الحساب غير موجود");
     const u = snap.val();
-    if (u.pinHash !== await hashPin(pin)) return alert("رمز PIN غير صحيح");
+    if (u.pinHash !== await hashText(pin)) return alert("رمز PIN غير صحيح");
     if (u.status !== "active") {
       const msg = encodeURIComponent(`طلب تفعيل حساب توصيل: ${u.name} - ${u.phone}`);
       document.getElementById("waActivateLink").href = `https://wa.me/${SHOP_WHATSAPP}?text=${msg}`;
@@ -232,17 +298,28 @@
       return alert("حسابك بانتظار التفعيل من الإدارة");
     }
     currentUser = u;
+    localStorage.setItem(DRIVER_SESSION_KEY, u.phone);
     document.getElementById("authCard").classList.add("hidden");
     document.getElementById("userApp").classList.remove("hidden");
     renderUserHeader();
   };
 
-  window.logoutUser = () => { currentUser = null; cart = []; location.reload(); };
+  window.logoutUser = () => {
+    localStorage.removeItem(DRIVER_SESSION_KEY);
+    currentUser = null;
+    cart = [];
+    renderCart();
+    document.getElementById("userApp").classList.add("hidden");
+    document.getElementById("authCard").classList.remove("hidden");
+  };
 
   function renderUserHeader() {
+    if (!currentUser) return;
     const u = usersCache[currentUser.phone] || currentUser;
+    const pts = Number(u.points || 0);
     document.getElementById("uGreeting").textContent = `مرحبًا ${u.name}`;
-    document.getElementById("uPointsBadge").textContent = `النقاط: ${u.points || 0}`;
+    document.getElementById("uPointsBadge").textContent = `النقاط: ${pts}`;
+    document.getElementById("uDzdBadge").textContent = `القيمة: ${formatDzd(pts)} دج`;
     document.getElementById("uLoyalBadge").textContent = (u.ordersCount || 0) >= 5 ? "متعامل وفي ⭐" : `الطلبات: ${u.ordersCount || 0}`;
     const btn = document.getElementById("availBtn");
     btn.textContent = u.availability === "available" ? "حالتي: متاح" : "حالتي: مشغول";
@@ -253,7 +330,7 @@
     if (!currentUser) return;
     const u = usersCache[currentUser.phone] || currentUser;
     const next = u.availability === "available" ? "busy" : "available";
-    await update(ref(db, `users/${u.phone}`), { availability: next, updatedAt: now24() });
+    await update(ref(db, `users/${u.phone}`), { availability: next, updatedAt: dateTime24() });
   };
 
   window.filterMenu = (cat) => { currentFilter = cat; renderMenu(); };
@@ -272,9 +349,9 @@
         <strong>${item.name}</strong>
         <div class="row" style="margin:6px 0;">
           <span class="badge">${item.cat}</span>
-          <span class="pts-badge">${pts} نقطة</span>
+          <span class="pts-badge">${pts} نقطة (${formatDzd(pts)} دج)</span>
         </div>
-        <p style="margin:6px 0 10px;">السعر: ${item.price}</p>
+        <p style="margin:6px 0 10px;">السعر: ${item.price} دج</p>
         <button onclick="addToCart('${id}')">أضف</button>
       `;
       grid.appendChild(div);
@@ -317,7 +394,7 @@
       `<span class="badge" style="margin-left:6px;">${i.name} ×${i.qty} (${i.driverPoints * i.qty} نقطة) <button class="sec" style="padding:2px 6px;" onclick="removeFromCart('${i.id}')">×</button></span>`
     ).join(" ");
     document.getElementById("cartList").innerHTML =
-      `${lines} — <strong>المجموع: ${totalPrice}</strong> | <span class="pts-badge">إجمالي نقاط الطلب: ${totalPoints}</span>`;
+      `${lines} — <strong>المجموع: ${totalPrice} دج</strong> | <span class="pts-badge">النقاط: ${totalPoints} (${formatDzd(totalPoints)} دج)</span>`;
   }
 
   window.submitOrder = async () => {
@@ -339,11 +416,11 @@
       total,
       totalPoints,
       status: "new",
-      time: now24()
+      time: dateTime24()
     });
     cart = [];
     renderCart();
-    alert(`تم إرسال الطلب (${totalPoints} نقطة) بانتظار تأكيد الإدارة`);
+    alert(`تم إرسال الطلب (${totalPoints} نقطة = ${formatDzd(totalPoints)} دج) بانتظار تأكيد الإدارة`);
   };
 
   window.requestRedeem = async () => {
@@ -357,44 +434,81 @@
     if (!Number.isFinite(requested) || requested <= 0) return alert("أدخل عدد نقاط صحيح");
     if (requested > balance) return alert(`رصيدك الحالي ${balance} نقطة فقط`);
 
+    const dzdEstimate = requested * pointRate;
     await push(ref(db, "redeems"), {
       phone: u.phone,
       points: requested,
+      rateAtRequest: pointRate,
+      dzdValue: dzdEstimate,
       status: "pending",
-      time: now24()
+      time: dateTime24()
     });
     document.getElementById("redeemAmountInput").value = "";
-    alert(`تم إرسال طلب استبدال ${requested} نقطة`);
+    alert(`تم إرسال طلب استبدال ${requested} نقطة (${dzdEstimate.toLocaleString("fr-DZ")} دج)`);
   };
 
   window.adminLogin = async () => {
-    const inputPin = document.getElementById("adminPinInput").value.trim();
-    if (!inputPin) return alert("أدخل رمز الإدارة");
-    const inputHash = await hashPin(inputPin);
-    const valid = currentAdminPinHash ? inputHash === currentAdminPinHash : inputPin === ADMIN_PIN;
-    if (!valid) return alert("رمز خاطئ");
-    if (!currentAdminPinHash) {
-      await set(ref(db, "config/adminPin"), { hash: inputHash, updatedAt: now24() });
+    const user = document.getElementById("adminUserInput").value.trim();
+    const pass = document.getElementById("adminPassInput").value.trim();
+    if (!user || !pass) return alert("أدخل اسم المستخدم وكلمة السر");
+
+    const passHash = await hashText(pass);
+    let valid = false;
+
+    if (adminConfigCache && adminConfigCache.user && adminConfigCache.passHash) {
+      valid = (user === adminConfigCache.user && passHash === adminConfigCache.passHash);
+    } else {
+      valid = (user === DEFAULT_ADMIN_USER && pass === DEFAULT_ADMIN_PASS);
+      if (valid) {
+        await set(ref(db, "config/adminAuth"), {
+          user: DEFAULT_ADMIN_USER,
+          passHash,
+          updatedAt: dateTime24()
+        });
+      }
     }
+
+    if (!valid) return alert("اسم المستخدم أو كلمة السر غير صحيحة");
+    adminAuthenticated = true;
     document.getElementById("adminLoginCard").classList.add("hidden");
     document.getElementById("adminPanel").classList.remove("hidden");
   };
 
-  window.changeAdminPin = async () => {
-    const oldPin = document.getElementById("oldAdminPin").value.trim();
-    const newPin = document.getElementById("newAdminPin").value.trim();
-    if (newPin.length < 4) return alert("الرمز الجديد يجب أن يكون 4 أرقام على الأقل");
-    const oldHash = await hashPin(oldPin);
-    const matchesCurrent = currentAdminPinHash ? oldHash === currentAdminPinHash : oldPin === ADMIN_PIN;
-    if (!matchesCurrent) return alert("الرمز الحالي غير صحيح");
-    const newHash = await hashPin(newPin);
-    await set(ref(db, "config/adminPin"), { hash: newHash, updatedAt: now24() });
-    document.getElementById("oldAdminPin").value = "";
-    document.getElementById("newAdminPin").value = "";
-    alert("تم تغيير رمز PIN للإدارة بنجاح");
+  window.changeAdminCredentials = async () => {
+    const oldPass = document.getElementById("oldAdminPass").value.trim();
+    const newUser = document.getElementById("newAdminUser").value.trim();
+    const newPass = document.getElementById("newAdminPass").value.trim();
+
+    if (!newUser || newPass.length < 4) return alert("أدخل اسم مستخدم وكلمة سر من 4 أحرف على الأقل");
+
+    const oldHash = await hashText(oldPass);
+    const matchesCurrent = (adminConfigCache && adminConfigCache.passHash)
+      ? oldHash === adminConfigCache.passHash
+      : oldPass === DEFAULT_ADMIN_PASS;
+
+    if (!matchesCurrent) return alert("كلمة السر الحالية غير صحيحة");
+
+    const newHash = await hashText(newPass);
+    await set(ref(db, "config/adminAuth"), {
+      user: newUser,
+      passHash: newHash,
+      updatedAt: dateTime24()
+    });
+
+    document.getElementById("oldAdminPass").value = "";
+    document.getElementById("newAdminUser").value = "";
+    document.getElementById("newAdminPass").value = "";
+    alert("تم تحديث بيانات دخول الإدارة بنجاح");
   };
 
-  window.savePromo = () => set(ref(db, "announcements/current"), { text: document.getElementById("promoText").value.trim(), time: now24() });
+  window.savePointRate = async () => {
+    const val = Number(document.getElementById("pointRateInput").value);
+    if (!Number.isFinite(val) || val < 0) return alert("أدخل قيمة صحيحة (0 أو أكثر)");
+    await set(ref(db, "config/pointsToDzd"), val);
+    alert(`تم تحديث قيمة النقطة الواحدة إلى ${val} دج`);
+  };
+
+  window.savePromo = () => set(ref(db, "announcements/current"), { text: document.getElementById("promoText").value.trim(), time: dateTime24() });
 
   window.addMenuItem = () => {
     const name = document.getElementById("mName").value.trim();
@@ -426,11 +540,12 @@
   window.resetPin = async (phone) => {
     const p = prompt("أدخل رمز PIN الجديد:");
     if (!p || p.length < 4) return;
-    await update(ref(db, `users/${phone}`), { pinHash: await hashPin(p) });
+    await update(ref(db, `users/${phone}`), { pinHash: await hashText(p) });
   };
 
   window.completeOrder = async (id, phone) => {
     let earnedPoints = 0;
+    const completionTime = dateTime24();
     const orderTx = await runTransaction(ref(db, `orders/${id}`), (order) => {
       if (!order) return order;
       if (order.status === "completed") return order;
@@ -440,24 +555,20 @@
       earnedPoints = Number(order.totalPoints ?? itemsPts ?? 0);
       order.status = "completed";
       order.awardedPoints = earnedPoints;
-      order.completedAt = now24();
+      order.completedAt = completionTime;
       return order;
     });
 
     if (!orderTx.committed || !orderTx.snapshot.exists()) return;
-    if (orderTx.snapshot.val().completedAt !== now24() && earnedPoints === 0) {
-      // تجنب إضافة النقاط إذا كان الطلب مكتملًا مسبقًا
-      const checkSnap = await get(ref(db, `orders/${id}`));
-      if (checkSnap.exists() && checkSnap.val().status === "completed" && checkSnap.val().awardedPoints !== undefined) {
-        return alert("هذا الطلب مكتمل وتمت إضافة نقاطه مسبقًا");
-      }
+    if (orderTx.snapshot.val().completedAt !== completionTime && earnedPoints === 0) {
+      return alert("هذا الطلب مكتمل وتمت إضافة نقاطه مسبقًا");
     }
 
     await runTransaction(ref(db, `users/${phone}`), (u) => {
       if (!u) return u;
       u.points = Number(u.points || 0) + earnedPoints;
       u.ordersCount = Number(u.ordersCount || 0) + 1;
-      u.updatedAt = now24();
+      u.updatedAt = completionTime;
       return u;
     });
   };
@@ -470,32 +581,48 @@
 
     const pointsToDeduct = Number(redeem.points || 0);
     let actualDeducted = 0;
+    const paidTimestamp = dateTime24();
 
     await runTransaction(ref(db, `users/${phone}`), (u) => {
       if (!u) return u;
       const current = Number(u.points || 0);
       actualDeducted = Math.min(current, pointsToDeduct);
       u.points = Math.max(0, current - actualDeducted);
-      u.updatedAt = now24();
+      u.updatedAt = paidTimestamp;
       return u;
     });
+
+    const paidDzd = actualDeducted * pointRate;
 
     await update(ref(db, `redeems/${id}`), {
       status: "paid",
       deductedPoints: actualDeducted,
-      paidAt: now24()
+      rateAtPayment: pointRate,
+      paidDzd,
+      paidAt: paidTimestamp
     });
   };
 
   window.rejectRedeem = async (id) => {
-    await update(ref(db, `redeems/${id}`), { status: "rejected", rejectedAt: now24() });
+    await update(ref(db, `redeems/${id}`), { status: "rejected", rejectedAt: dateTime24() });
   };
 
-  onValue(ref(db, "config/adminPin"), (s) => {
-    currentAdminPinHash = s.exists() ? s.val().hash : null;
-    const el = document.getElementById("adminPinStatus");
-    if (el && s.exists() && s.val().updatedAt) {
-      el.textContent = `آخر تحديث للرمز: ${s.val().updatedAt}`;
+  onValue(ref(db, "config/pointsToDzd"), (s) => {
+    pointRate = s.exists() ? Number(s.val()) : 10;
+    const inp = document.getElementById("pointRateInput");
+    const badge = document.getElementById("currentRateBadge");
+    if (inp) inp.value = pointRate;
+    if (badge) badge.textContent = `1 نقطة = ${pointRate} دج`;
+    renderUserHeader();
+    renderMenu();
+    renderCart();
+  });
+
+  onValue(ref(db, "config/adminAuth"), (s) => {
+    adminConfigCache = s.exists() ? s.val() : null;
+    const el = document.getElementById("adminCredStatus");
+    if (el && adminConfigCache && adminConfigCache.updatedAt) {
+      el.textContent = `المستخدم الحالي: ${adminConfigCache.user} | آخر تحديث: ${adminConfigCache.updatedAt}`;
     }
   });
 
@@ -511,7 +638,7 @@
       const pts = Number(m.driverPoints || 0);
       return `
         <div class="row" style="margin-top:6px;">
-          <span>${m.name} (${m.cat}) - السعر: ${m.price} - <strong style="color:#fde68a;">${pts} نقطة</strong> ${m.available === false ? "(متوقف)" : ""}</span>
+          <span>${m.name} (${m.cat}) - السعر: ${m.price} دج - <strong style="color:#fde68a;">${pts} نقطة (${formatDzd(pts)} دج)</strong> ${m.available === false ? "(متوقف)" : ""}</span>
           <button class="sec" onclick="editMenuPoints('${id}', ${pts})">تعديل النقاط</button>
           ${m.available === false
             ? `<button class="ok" onclick="enableMenuItem('${id}')">تفعيل</button>`
@@ -524,20 +651,23 @@
   onValue(ref(db, "users"), (s) => {
     usersCache = s.val() || {};
     if (currentUser) renderUserHeader();
-    document.getElementById("usersTable").innerHTML = Object.values(usersCache).map(u => `
+    document.getElementById("usersTable").innerHTML = Object.values(usersCache).map(u => {
+      const pts = Number(u.points || 0);
+      return `
       <tr>
         <td>${u.name} ${u.ordersCount >= 5 ? "⭐" : ""}</td>
         <td>${u.phone}</td>
         <td>${u.status} / ${u.availability}</td>
         <td>${u.ordersCount || 0}</td>
-        <td><strong>${u.points || 0}</strong></td>
+        <td><strong>${pts} نقطة</strong><br><span class="dzd-badge">${formatDzd(pts)} دج</span></td>
         <td class="row">
           ${u.status !== "active" ? `<button class="ok" onclick="activateUser('${u.phone}')">تفعيل</button>` : ""}
           <button class="sec" onclick="resetPin('${u.phone}')">تغيير PIN</button>
           <a href="tel:${u.phone}"><button class="sec">اتصال</button></a>
           <a target="_blank" href="https://wa.me/${cleanPhone(u.phone)}"><button class="ok">واتساب</button></a>
         </td>
-      </tr>`).join("");
+      </tr>`;
+    }).join("");
   });
 
   onValue(ref(db, "orders"), (s) => {
@@ -550,9 +680,9 @@
       return `
         <tr>
           <td>${o.phone}</td>
-          <td>${itemsText}<br><span class="pts-badge">نقاط الطلب: ${pts}</span></td>
-          <td>${o.total}</td>
-          <td>${o.time}</td>
+          <td>${itemsText}<br><span class="pts-badge">نقاط الطلب: ${pts} (${formatDzd(pts)} دج)</span></td>
+          <td>${o.total} دج</td>
+          <td dir="ltr">${o.time}</td>
           <td>${o.status}</td>
           <td>${o.status !== "completed" ? `<button class="ok" onclick="completeOrder('${id}','${o.phone}')">تأكيد + ${pts}ن</button>` : `مكتمل (${o.awardedPoints ?? pts}ن)`}</td>
         </tr>
@@ -562,16 +692,33 @@
 
   onValue(ref(db, "redeems"), (s) => {
     const d = s.val() || {};
-    document.getElementById("redeemsTable").innerHTML = Object.entries(d).map(([id, r]) => `
+    document.getElementById("redeemsTable").innerHTML = Object.entries(d).map(([id, r]) => {
+      const pts = Number(r.points || 0);
+      const dzdShown = r.status === "paid" && r.paidDzd !== undefined
+        ? Number(r.paidDzd).toLocaleString("fr-DZ")
+        : formatDzd(pts, r.rateAtRequest ?? pointRate);
+      return `
       <tr>
         <td>${r.phone}</td>
-        <td><strong>${r.points}</strong></td>
-        <td>${r.time}</td>
-        <td>${r.status}</td>
+        <td><strong>${pts} نقطة</strong><br><span class="dzd-badge">${dzdShown} دج</span></td>
+        <td dir="ltr">${r.time || "-"}</td>
+        <td>
+          ${r.status === "paid"
+            ? `<span class="dzd-badge">مدفوع (${r.deductedPoints ?? pts}ن = ${dzdShown} دج)</span><br><small dir="ltr">تاريخ الصرف: ${r.paidAt || "-"}</small>`
+            : r.status === "rejected"
+              ? `مرفوض<br><small dir="ltr">${r.rejectedAt || ""}</small>`
+              : "قيد الانتظار"}
+        </td>
         <td class="row">
           ${r.status === "pending"
-            ? `<button class="ok" onclick="payRedeem('${id}','${r.phone}')">صرف وخصم</button><button class="bad" onclick="rejectRedeem('${id}')">رفض</button>` : r.status === "paid" ? `مدفوع (خصم ${r.deductedPoints ?? r.points}ن)` : "مرفوض"}
+            ? `<button class="ok" onclick="payRedeem('${id}','${r.phone}')">صرف وخصم</button><button class="bad" onclick="rejectRedeem('${id}')">رفض</button>`
+            : "-"}
         </td>
-      </tr>`).join("");
+      </tr>`;
+    }).join("");
   });
+
+  restoreDriverSession();
 </script>
+</body>
+</html>
