@@ -8,7 +8,7 @@
     :root { --bg:#0f172a; --card:#1e293b; --acc:#f59e0b; --ok:#10b981; --bad:#ef4444; --txt:#f8fafc; }
     * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
     body { margin:0; background:var(--bg); color:var(--txt); padding:14px; }
-    .box { max-width:980px; margin:0 auto; }
+    .box { max-width:1050px; margin:0 auto; }
     .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; }
     .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
     .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
@@ -17,7 +17,7 @@
     button.sec { background:#334155; color:var(--txt); }
     button.ok { background:var(--ok); color:#000; }
     button.bad { background:var(--bad); color:#fff; }
-    .banner { background:#b45309; color:#fff; padding:10px 12px; border-radius:10px; margin-bottom:12px; display:none; }
+    .banner { background:#b45309; color:#fff; padding:10px 12px; border-radius:10px; margin-bottom:12px; display:none; font-weight:700; }
     .badge { padding:3px 8px; border-radius:999px; font-size:12px; background:#334155; }
     .pts-badge { padding:3px 8px; border-radius:999px; font-size:12px; background:#78350f; color:#fde68a; font-weight:700; }
     .dzd-badge { padding:3px 8px; border-radius:999px; font-size:12px; background:#065f46; color:#a7f3d0; font-weight:700; }
@@ -25,17 +25,36 @@
     table { width:100%; border-collapse:collapse; font-size:14px; }
     th,td { border-bottom:1px solid #334155; padding:8px; text-align:right; vertical-align:top; }
     #brandLogo { cursor:pointer; user-select:none; }
+
+    /* إطارات ملونة لحالة الطلبات */
+    .order-box { border-radius:10px; padding:10px; margin-bottom:8px; background:#0f172a; transition:0.2s; }
+    .order-new { border:2px solid #f59e0b; box-shadow:0 0 10px rgba(245,158,11,0.25); }
+    .order-ready { border:2px solid #10b981; background:#052e22; box-shadow:0 0 12px rgba(16,185,129,0.35); }
+    .order-done { border:1px solid #334155; opacity:0.85; }
+    tr.row-new td { background:rgba(245,158,11,0.14); border-top:2px solid #f59e0b; border-bottom:2px solid #f59e0b; }
+    tr.row-ready td { background:rgba(16,185,129,0.14); border-top:2px solid #10b981; border-bottom:2px solid #10b981; }
+
+    /* نافذة بروفايل السائق */
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.75); display:flex; align-items:center; justify-content:center; padding:14px; z-index:999; }
+    .modal-card { background:var(--card); border:1px solid #475569; border-radius:14px; max-width:760px; width:100%; max-height:88vh; overflow-y:auto; padding:16px; }
+    .link-name { color:#fde68a; text-decoration:underline; cursor:pointer; font-weight:700; }
+    .stat-card { background:#0f172a; border:1px solid #334155; border-radius:10px; padding:10px 14px; flex:1; min-width:150px; }
   </style>
 </head>
 <body>
 <div class="box">
   <div id="promoBanner" class="banner"></div>
 
-  <div class="card row">
-    <strong id="brandLogo">Deux Frères Delivery</strong>
-    <button id="userNavBtn" class="sec hidden" onclick="switchView('user')">واجهة السائق/المتعامل</button>
-    <button id="adminNavBtn" class="sec hidden" onclick="switchView('admin')">لوحة الإدارة</button>
-    <span id="clock24" class="badge" dir="ltr"></span>
+  <div class="card row" style="justify-content:space-between;">
+    <div class="row">
+      <strong id="brandLogo">Deux Frères Delivery</strong>
+      <button id="userNavBtn" class="sec hidden" onclick="switchView('user')">واجهة السائق/المتعامل</button>
+      <button id="adminNavBtn" class="sec hidden" onclick="switchView('admin')">لوحة الإدارة</button>
+    </div>
+    <div class="row">
+      <button id="soundToggleBtn" class="sec" onclick="enableAlertSound()">تفعيل صوت التنبيهات 🔔</button>
+      <span id="clock24" class="badge" dir="ltr"></span>
+    </div>
   </div>
 
   <!-- واجهة المستخدم / السائق -->
@@ -69,6 +88,9 @@
         </div>
       </div>
 
+      <!-- طلبيات السائق النشطة والجاهزة -->
+      <div id="driverActiveOrdersBox" style="margin-top:12px;"></div>
+
       <hr style="border-color:#334155; margin:12px 0;" />
       <div class="row" style="margin-bottom:10px;">
         <button class="sec" onclick="filterMenu('all')">الكل</button>
@@ -86,6 +108,7 @@
           <input id="redeemAmountInput" type="number" min="1" placeholder="نقاط للاستبدال (اتركه فارغًا للكل)" style="width:240px;" />
           <button class="sec" onclick="requestRedeem()">طلب استبدال النقاط</button>
         </div>
+        <div id="driverRedeemHistory" style="margin-top:12px;"></div>
       </div>
     </div>
   </div>
@@ -102,6 +125,12 @@
     </div>
 
     <div id="adminPanel" class="hidden">
+      <!-- التقرير الأسبوعي وإحصاءات اليوم -->
+      <div class="card">
+        <h3>التقرير الأسبوعي (آخر 7 أيام) وإحصاءات اليوم</h3>
+        <div class="row" id="weeklyReportCards"></div>
+      </div>
+
       <div class="card">
         <h3>قيمة النقاط بالدينار الجزائري (DZD)</h3>
         <div class="row">
@@ -127,6 +156,7 @@
         <div class="row">
           <input id="promoText" style="flex:1" placeholder="نص التخفيض (مثال: خصم 20% اليوم على المشويات)" />
           <button onclick="savePromo()">نشر العرض</button>
+          <button class="bad" onclick="endPromo()">إنهاء العرض ❌</button>
         </div>
       </div>
 
@@ -147,7 +177,7 @@
       </div>
 
       <div class="card">
-        <h3>المتعاملون والسائقون (المتاحون + الولاء + التفعيل)</h3>
+        <h3>المتعاملون والسائقون (انقر على الاسم لعرض البروفايل)</h3>
         <table>
           <thead><tr><th>الاسم</th><th>الهاتف</th><th>الحالة</th><th>الطلبات</th><th>النقاط والقيمة</th><th>إجراءات</th></tr></thead>
           <tbody id="usersTable"></tbody>
@@ -155,9 +185,18 @@
       </div>
 
       <div class="card">
-        <h3>الطلبات</h3>
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <h3 style="margin:0;">سجل الطلبات اليومي</h3>
+          <div class="row">
+            <label for="orderDateFilter">التاريخ:</label>
+            <input id="orderDateFilter" type="date" onchange="renderOrdersTable()" />
+            <button class="sec" onclick="resetOrderDateToday()">اليوم</button>
+            <button class="sec" onclick="showAllOrdersDates()">كل الأيام</button>
+            <span id="dailyOrdersSummary" class="pts-badge"></span>
+          </div>
+        </div>
         <table>
-          <thead><tr><th>الهاتف</th><th>الأصناف والنقاط</th><th>المجموع</th><th>الوقت</th><th>الحالة</th><th>إجراء</th></tr></thead>
+          <thead><tr><th>السائق / الهاتف</th><th>الأصناف والنقاط</th><th>المجموع</th><th>الوقت</th><th>الحالة</th><th>إجراء</th></tr></thead>
           <tbody id="ordersTable"></tbody>
         </table>
       </div>
@@ -165,7 +204,7 @@
       <div class="card">
         <h3>طلبات استبدال النقاط</h3>
         <table>
-          <thead><tr><th>الهاتف</th><th>النقاط والقيمة</th><th>تاريخ ووقت الطلب</th><th>الحالة وتاريخ الصرف</th><th>إجراء</th></tr></thead>
+          <thead><tr><th>الهاتف</th><th>النقاط والقيمة</th><th>تاريخ ووقت الطلب</th><th>الحالة وتاريخ ووقت الصرف</th><th>إجراء</th></tr></thead>
           <tbody id="redeemsTable"></tbody>
         </table>
       </div>
@@ -173,9 +212,25 @@
   </div>
 </div>
 
+<!-- نافذة بروفايل السائق -->
+<div id="driverProfileModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeDriverProfile()">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between;">
+      <h3 id="profileModalTitle" style="margin:0;">بروفايل السائق</h3>
+      <button class="bad" onclick="closeDriverProfile()">إغلاق ×</button>
+    </div>
+    <div id="profileModalStats" class="row" style="margin:12px 0;"></div>
+    <h4>سجل طلبيات السائق</h4>
+    <table>
+      <thead><tr><th>التاريخ والوقت</th><th>الأصناف</th><th>المجموع</th><th>النقاط</th><th>الحالة</th></tr></thead>
+      <tbody id="profileModalOrders"></tbody>
+    </table>
+  </div>
+</div>
+
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
-  import { getDatabase, ref, set, get, update, push, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
+  import { getDatabase, ref, set, get, update, push, remove, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyB-Kli0RX5x-HyJ5-3pi9Kqzm4_mbFW1c",
@@ -200,23 +255,71 @@
   let currentFilter = "all";
   let menuCache = {};
   let usersCache = {};
+  let ordersCache = {};
+  let redeemsCache = {};
   let cart = [];
   let pointRate = 10;
   let adminConfigCache = null;
   let adminAuthenticated = false;
+  let showAllDates = false;
+
+  // إدارة التنبيهات الصوتية
+  let audioCtx = null;
+  let soundEnabled = false;
+  let initialOrdersLoaded = false;
+  const knownNewOrderIds = new Set();
+  const knownReadyOrderIds = new Set();
 
   const isAdminParam = new URLSearchParams(window.location.search).get("admin") === "1";
 
-  const now24 = () => new Date().toLocaleTimeString("fr-FR", { hour12:false, hour:"2-digit", minute:"2-digit" });
-  const dateTime24 = () => {
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const todayISO = () => {
     const d = new Date();
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   };
+  const now24 = () => new Date().toLocaleTimeString("fr-FR", { hour12:false, hour:"2-digit", minute:"2-digit" });
+  const dateTime24 = () => `${todayISO()} ${now24()}`;
   const cleanPhone = (p) => (p || "").replace(/\D/g, "");
   const formatDzd = (pts, rate = pointRate) => (Number(pts || 0) * Number(rate || 0)).toLocaleString("fr-DZ");
 
+  document.getElementById("orderDateFilter").value = todayISO();
   setInterval(() => { document.getElementById("clock24").textContent = now24(); }, 1000);
+
+  // تشغيل نغمة رنين واضحة عبر Web Audio API دون الحاجة لملفات خارجية
+  function playRingTone(type = "admin") {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const notes = type === "driver" ? [660, 880, 1100, 880, 1100] : [520, 660, 520, 780];
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.22, audioCtx.currentTime + idx * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.16 + 0.14);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + idx * 0.16);
+        osc.stop(audioCtx.currentTime + idx * 0.16 + 0.15);
+      });
+    } catch (_) {}
+  }
+
+  window.enableAlertSound = () => {
+    soundEnabled = true;
+    playRingTone("driver");
+    const btn = document.getElementById("soundToggleBtn");
+    btn.textContent = "الصوت مفعّل 🔊";
+    btn.className = "ok";
+  };
+
+  document.addEventListener("pointerdown", () => {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {}
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }, { once: true });
 
   async function hashText(txt) {
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
@@ -250,9 +353,7 @@
     }
   });
 
-  if (isAdminParam) {
-    openAdminUnlock();
-  }
+  if (isAdminParam) openAdminUnlock();
 
   async function restoreDriverSession() {
     const savedPhone = cleanPhone(localStorage.getItem(DRIVER_SESSION_KEY) || "");
@@ -265,6 +366,7 @@
     document.getElementById("authCard").classList.add("hidden");
     document.getElementById("userApp").classList.remove("hidden");
     renderUserHeader();
+    renderDriverOrdersAndRedeems();
   }
 
   window.registerUser = async () => {
@@ -302,6 +404,7 @@
     document.getElementById("authCard").classList.add("hidden");
     document.getElementById("userApp").classList.remove("hidden");
     renderUserHeader();
+    renderDriverOrdersAndRedeems();
   };
 
   window.logoutUser = () => {
@@ -324,6 +427,49 @@
     const btn = document.getElementById("availBtn");
     btn.textContent = u.availability === "available" ? "حالتي: متاح" : "حالتي: مشغول";
     btn.className = u.availability === "available" ? "ok" : "bad";
+  }
+
+  function renderDriverOrdersAndRedeems() {
+    if (!currentUser) return;
+    const myOrders = Object.entries(ordersCache)
+      .filter(([, o]) => o.phone === currentUser.phone && o.status !== "completed")
+      .reverse();
+
+    const box = document.getElementById("driverActiveOrdersBox");
+    if (!myOrders.length) {
+      box.innerHTML = "";
+    } else {
+      box.innerHTML = `<h4>طلبياتك الجارية</h4>` + myOrders.map(([, o]) => {
+        const isReady = o.status === "ready";
+        const itemsTxt = Array.isArray(o.items) ? o.items.map(i => `${i.name} ×${i.qty || 1}`).join("، ") : "";
+        return `
+          <div class="order-box ${isReady ? "order-ready" : "order-new"}">
+            <div class="row" style="justify-content:space-between;">
+              <strong>${isReady ? "✅ طلبيتك جاهزة للاستلام الآن!" : "⏳ قيد التحضير في المحل"}</strong>
+              <span class="badge" dir="ltr">${o.time || ""}</span>
+            </div>
+            <div style="margin-top:6px;">${itemsTxt} — <strong>${o.total} دج</strong> | <span class="pts-badge">${o.totalPoints || 0} نقطة</span></div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    const myRedeems = Object.values(redeemsCache)
+      .filter(r => r.phone === currentUser.phone)
+      .reverse()
+      .slice(0, 5);
+    const rBox = document.getElementById("driverRedeemHistory");
+    if (!myRedeems.length) {
+      rBox.innerHTML = "";
+    } else {
+      rBox.innerHTML = `<h5>آخر طلبات استبدال النقاط</h5>` + myRedeems.map(r => {
+        const dzd = r.status === "paid" && r.paidDzd !== undefined ? r.paidDzd : Number(r.points || 0) * Number(r.rateAtRequest ?? pointRate);
+        return `<div class="badge" style="display:block; margin-bottom:4px; border-radius:8px; padding:6px;">
+          ${r.points} نقطة (${Number(dzd).toLocaleString("fr-DZ")} دج) | وقت الطلب: <span dir="ltr">${r.time || "-"}</span>
+          ${r.status === "paid" ? ` | <strong style="color:#a7f3d0;">تم الصرف: <span dir="ltr">${r.paidAt || "-"}</span></strong>` : r.status === "rejected" ? " | مرفوض" : " | قيد الانتظار"}
+        </div>`;
+      }).join("");
+    }
   }
 
   window.toggleAvail = async () => {
@@ -367,27 +513,15 @@
       existing.driverPoints = Number(item.driverPoints || 0);
       existing.price = Number(item.price || 0);
     } else {
-      cart.push({
-        id,
-        name: item.name,
-        price: Number(item.price || 0),
-        driverPoints: Number(item.driverPoints || 0),
-        qty: 1
-      });
+      cart.push({ id, name: item.name, price: Number(item.price || 0), driverPoints: Number(item.driverPoints || 0), qty: 1 });
     }
     renderCart();
   };
 
-  window.removeFromCart = (id) => {
-    cart = cart.filter(c => c.id !== id);
-    renderCart();
-  };
+  window.removeFromCart = (id) => { cart = cart.filter(c => c.id !== id); renderCart(); };
 
   function renderCart() {
-    if (!cart.length) {
-      document.getElementById("cartList").innerHTML = "السلة فارغة";
-      return;
-    }
+    if (!cart.length) { document.getElementById("cartList").innerHTML = "السلة فارغة"; return; }
     const totalPrice = cart.reduce((s, i) => s + i.price * i.qty, 0);
     const totalPoints = cart.reduce((s, i) => s + i.driverPoints * i.qty, 0);
     const lines = cart.map(i =>
@@ -402,25 +536,23 @@
     const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
     const totalPoints = cart.reduce((s, i) => s + i.driverPoints * i.qty, 0);
     const itemsSnapshot = cart.map(i => ({
-      id: i.id,
-      name: i.name,
-      price: i.price,
-      qty: i.qty,
-      driverPoints: i.driverPoints,
-      linePoints: i.driverPoints * i.qty
+      id: i.id, name: i.name, price: i.price, qty: i.qty,
+      driverPoints: i.driverPoints, linePoints: i.driverPoints * i.qty
     }));
 
     await push(ref(db, "orders"), {
       phone: currentUser.phone,
+      driverName: (usersCache[currentUser.phone]?.name || currentUser.name || ""),
       items: itemsSnapshot,
       total,
       totalPoints,
       status: "new",
+      date: todayISO(),
       time: dateTime24()
     });
     cart = [];
     renderCart();
-    alert(`تم إرسال الطلب (${totalPoints} نقطة = ${formatDzd(totalPoints)} دج) بانتظار تأكيد الإدارة`);
+    alert(`تم إرسال الطلب (${totalPoints} نقطة = ${formatDzd(totalPoints)} دج)`);
   };
 
   window.requestRedeem = async () => {
@@ -460,11 +592,7 @@
     } else {
       valid = (user === DEFAULT_ADMIN_USER && pass === DEFAULT_ADMIN_PASS);
       if (valid) {
-        await set(ref(db, "config/adminAuth"), {
-          user: DEFAULT_ADMIN_USER,
-          passHash,
-          updatedAt: dateTime24()
-        });
+        await set(ref(db, "config/adminAuth"), { user: DEFAULT_ADMIN_USER, passHash, updatedAt: dateTime24() });
       }
     }
 
@@ -478,23 +606,15 @@
     const oldPass = document.getElementById("oldAdminPass").value.trim();
     const newUser = document.getElementById("newAdminUser").value.trim();
     const newPass = document.getElementById("newAdminPass").value.trim();
-
     if (!newUser || newPass.length < 4) return alert("أدخل اسم مستخدم وكلمة سر من 4 أحرف على الأقل");
 
     const oldHash = await hashText(oldPass);
     const matchesCurrent = (adminConfigCache && adminConfigCache.passHash)
       ? oldHash === adminConfigCache.passHash
       : oldPass === DEFAULT_ADMIN_PASS;
-
     if (!matchesCurrent) return alert("كلمة السر الحالية غير صحيحة");
 
-    const newHash = await hashText(newPass);
-    await set(ref(db, "config/adminAuth"), {
-      user: newUser,
-      passHash: newHash,
-      updatedAt: dateTime24()
-    });
-
+    await set(ref(db, "config/adminAuth"), { user: newUser, passHash: await hashText(newPass), updatedAt: dateTime24() });
     document.getElementById("oldAdminPass").value = "";
     document.getElementById("newAdminUser").value = "";
     document.getElementById("newAdminPass").value = "";
@@ -508,7 +628,17 @@
     alert(`تم تحديث قيمة النقطة الواحدة إلى ${val} دج`);
   };
 
-  window.savePromo = () => set(ref(db, "announcements/current"), { text: document.getElementById("promoText").value.trim(), time: dateTime24() });
+  window.savePromo = () => {
+    const txt = document.getElementById("promoText").value.trim();
+    if (!txt) return alert("اكتب نص العرض أولًا");
+    set(ref(db, "announcements/current"), { text: txt, time: dateTime24() });
+  };
+
+  window.endPromo = async () => {
+    await remove(ref(db, "announcements/current"));
+    document.getElementById("promoText").value = "";
+    alert("تم إنهاء وحذف العرض الفوري");
+  };
 
   window.addMenuItem = () => {
     const name = document.getElementById("mName").value.trim();
@@ -537,18 +667,61 @@
   window.enableMenuItem = (id) => update(ref(db, `menu/${id}`), { available: true });
 
   window.activateUser = (phone) => update(ref(db, `users/${phone}`), { status: "active" });
+  window.deleteDriver = async (phone, name) => {
+    if (!confirm(`هل أنت متأكد من حذف السائق "${name}" (${phone}) نهائيًا؟`)) return;
+    await remove(ref(db, `users/${phone}`));
+  };
+
   window.resetPin = async (phone) => {
     const p = prompt("أدخل رمز PIN الجديد:");
     if (!p || p.length < 4) return;
     await update(ref(db, `users/${phone}`), { pinHash: await hashText(p) });
   };
 
+  // بروفايل السائق
+  window.openDriverProfile = (phone) => {
+    const u = usersCache[phone];
+    if (!u) return;
+    const pts = Number(u.points || 0);
+    const driverOrders = Object.values(ordersCache).filter(o => o.phone === phone).reverse();
+
+    document.getElementById("profileModalTitle").textContent = `بروفايل السائق: ${u.name} (${u.phone})`;
+    document.getElementById("profileModalStats").innerHTML = `
+      <div class="stat-card"><small>الحالة</small><br><strong>${u.status} / ${u.availability}</strong></div>
+      <div class="stat-card"><small>إجمالي الطلبيات</small><br><strong>${driverOrders.length} طلبية</strong></div>
+      <div class="stat-card"><small>النقاط الحالية</small><br><strong style="color:#fde68a;">${pts} نقطة</strong></div>
+      <div class="stat-card"><small>القيمة بالدينار</small><br><strong style="color:#a7f3d0;">${formatDzd(pts)} دج</strong></div>
+    `;
+
+    document.getElementById("profileModalOrders").innerHTML = driverOrders.length
+      ? driverOrders.map(o => {
+          const itemsTxt = Array.isArray(o.items) ? o.items.map(i => `${i.name} ×${i.qty || 1}`).join("، ") : "";
+          const oPts = Number(o.awardedPoints ?? o.totalPoints ?? 0);
+          return `<tr>
+            <td dir="ltr">${o.time || "-"}</td>
+            <td>${itemsTxt}</td>
+            <td>${o.total || 0} دج</td>
+            <td>${oPts}ن (${formatDzd(oPts)} دج)</td>
+            <td>${o.status === "completed" ? "مكتمل" : o.status === "ready" ? "جاهز" : "جديد"}</td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="5">لا توجد طلبيات مسجلة لهذا السائق بعد</td></tr>`;
+
+    document.getElementById("driverProfileModal").classList.remove("hidden");
+  };
+
+  window.closeDriverProfile = () => document.getElementById("driverProfileModal").classList.add("hidden");
+
+  // زر جاهزية الطلبية (يُظهرها بالأخضر ويرن هاتف السائق)
+  window.markOrderReady = async (id) => {
+    await update(ref(db, `orders/${id}`), { status: "ready", readyAt: dateTime24() });
+  };
+
   window.completeOrder = async (id, phone) => {
     let earnedPoints = 0;
     const completionTime = dateTime24();
     const orderTx = await runTransaction(ref(db, `orders/${id}`), (order) => {
-      if (!order) return order;
-      if (order.status === "completed") return order;
+      if (!order || order.status === "completed") return order;
       const itemsPts = Array.isArray(order.items)
         ? order.items.reduce((s, it) => s + Number(it.linePoints ?? (Number(it.driverPoints || 0) * Number(it.qty || 1))), 0)
         : 0;
@@ -560,9 +733,7 @@
     });
 
     if (!orderTx.committed || !orderTx.snapshot.exists()) return;
-    if (orderTx.snapshot.val().completedAt !== completionTime && earnedPoints === 0) {
-      return alert("هذا الطلب مكتمل وتمت إضافة نقاطه مسبقًا");
-    }
+    if (orderTx.snapshot.val().completedAt !== completionTime && earnedPoints === 0) return;
 
     await runTransaction(ref(db, `users/${phone}`), (u) => {
       if (!u) return u;
@@ -593,7 +764,6 @@
     });
 
     const paidDzd = actualDeducted * pointRate;
-
     await update(ref(db, `redeems/${id}`), {
       status: "paid",
       deductedPoints: actualDeducted,
@@ -607,6 +777,76 @@
     await update(ref(db, `redeems/${id}`), { status: "rejected", rejectedAt: dateTime24() });
   };
 
+  window.resetOrderDateToday = () => {
+    showAllDates = false;
+    document.getElementById("orderDateFilter").value = todayISO();
+    renderOrdersTable();
+  };
+
+  window.showAllOrdersDates = () => {
+    showAllDates = true;
+    renderOrdersTable();
+  };
+
+  function renderWeeklyAndDailyReports() {
+    const allOrders = Object.values(ordersCache);
+    const today = todayISO();
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    const weekStartISO = `${sevenDaysAgo.getFullYear()}-${pad2(sevenDaysAgo.getMonth() + 1)}-${pad2(sevenDaysAgo.getDate())}`;
+
+    const getOrderDay = (o) => o.date || (o.time ? String(o.time).slice(0, 10) : "");
+
+    const weekOrders = allOrders.filter(o => getOrderDay(o) >= weekStartISO);
+    const todayOrders = allOrders.filter(o => getOrderDay(o) === today);
+
+    const weekTotalDzd = weekOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+    const weekTotalPts = weekOrders.reduce((s, o) => s + Number(o.awardedPoints ?? o.totalPoints ?? 0), 0);
+
+    document.getElementById("weeklyReportCards").innerHTML = `
+      <div class="stat-card"><small>طلبيات اليوم (${today})</small><br><strong>${todayOrders.length} طلبية</strong></div>
+      <div class="stat-card"><small>طلبيات الأسبوع (7 أيام)</small><br><strong>${weekOrders.length} طلبية</strong></div>
+      <div class="stat-card"><small>مداخيل الأسبوع</small><br><strong style="color:#a7f3d0;">${weekTotalDzd.toLocaleString("fr-DZ")} دج</strong></div>
+      <div class="stat-card"><small>نقاط الأسبوع</small><br><strong style="color:#fde68a;">${weekTotalPts} نقطة (${formatDzd(weekTotalPts)} دج)</strong></div>
+    `;
+  }
+
+  window.renderOrdersTable = () => {
+    const selectedDate = document.getElementById("orderDateFilter").value || todayISO();
+    const getOrderDay = (o) => o.date || (o.time ? String(o.time).slice(0, 10) : "");
+
+    const entries = Object.entries(ordersCache)
+      .filter(([, o]) => showAllDates || getOrderDay(o) === selectedDate)
+      .reverse();
+
+    const daySum = entries.reduce((s, [, o]) => s + Number(o.total || 0), 0);
+    document.getElementById("dailyOrdersSummary").textContent =
+      `${showAllDates ? "كل الأيام" : selectedDate}: ${entries.length} طلبية (${daySum.toLocaleString("fr-DZ")} دج)`;
+
+    document.getElementById("ordersTable").innerHTML = entries.map(([id, o]) => {
+      const driverName = usersCache[o.phone]?.name || o.driverName || "";
+      const itemsText = Array.isArray(o.items)
+        ? o.items.map(it => `${it.name} ×${it.qty || 1} (${it.linePoints ?? ((it.driverPoints || 0) * (it.qty || 1))}ن)`).join("، ")
+        : (o.items || []).join("، ");
+      const pts = Number(o.totalPoints ?? o.awardedPoints ?? 0);
+      const rowClass = o.status === "new" ? "row-new" : o.status === "ready" ? "row-ready" : "";
+
+      return `
+        <tr class="${rowClass}">
+          <td><strong>${driverName}</strong><br><small>${o.phone}</small></td>
+          <td>${itemsText}<br><span class="pts-badge">نقاط الطلب: ${pts} (${formatDzd(pts)} دج)</span></td>
+          <td>${o.total} دج</td>
+          <td dir="ltr">${o.time}</td>
+          <td>${o.status === "new" ? "🟠 طلب جديد" : o.status === "ready" ? "🟢 جاهز للسائق" : "✅ مكتمل"}</td>
+          <td class="row">
+            ${o.status === "new" ? `<button onclick="markOrderReady('${id}')">جاهزة للتسليم 🔔</button>` : ""}
+            ${o.status !== "completed" ? `<button class="ok" onclick="completeOrder('${id}','${o.phone}')">تأكيد + ${pts}ن</button>` : `مكتمل (${o.awardedPoints ?? pts}ن)`}
+          </td>
+        </tr>
+      `;
+    }).join("");
+  };
+
   onValue(ref(db, "config/pointsToDzd"), (s) => {
     pointRate = s.exists() ? Number(s.val()) : 10;
     const inp = document.getElementById("pointRateInput");
@@ -616,6 +856,7 @@
     renderUserHeader();
     renderMenu();
     renderCart();
+    renderWeeklyAndDailyReports();
   });
 
   onValue(ref(db, "config/adminAuth"), (s) => {
@@ -628,7 +869,13 @@
 
   onValue(ref(db, "announcements/current"), (s) => {
     const b = document.getElementById("promoBanner");
-    if (s.exists() && s.val().text) { b.textContent = `عرض اليوم (${s.val().time}): ${s.val().text}`; b.style.display = "block"; }
+    if (s.exists() && s.val().text) {
+      b.textContent = `عرض اليوم (${s.val().time}): ${s.val().text}`;
+      b.style.display = "block";
+    } else {
+      b.textContent = "";
+      b.style.display = "none";
+    }
   });
 
   onValue(ref(db, "menu"), (s) => {
@@ -655,7 +902,7 @@
       const pts = Number(u.points || 0);
       return `
       <tr>
-        <td>${u.name} ${u.ordersCount >= 5 ? "⭐" : ""}</td>
+        <td><span class="link-name" onclick="openDriverProfile('${u.phone}')">${u.name}</span> ${u.ordersCount >= 5 ? "⭐" : ""}</td>
         <td>${u.phone}</td>
         <td>${u.status} / ${u.availability}</td>
         <td>${u.ordersCount || 0}</td>
@@ -665,34 +912,41 @@
           <button class="sec" onclick="resetPin('${u.phone}')">تغيير PIN</button>
           <a href="tel:${u.phone}"><button class="sec">اتصال</button></a>
           <a target="_blank" href="https://wa.me/${cleanPhone(u.phone)}"><button class="ok">واتساب</button></a>
+          <button class="bad" onclick="deleteDriver('${u.phone}','${u.name.replace(/'/g, "")}')">حذف</button>
         </td>
       </tr>`;
     }).join("");
   });
 
   onValue(ref(db, "orders"), (s) => {
-    const d = s.val() || {};
-    document.getElementById("ordersTable").innerHTML = Object.entries(d).map(([id, o]) => {
-      const itemsText = Array.isArray(o.items)
-        ? o.items.map(it => `${it.name} ×${it.qty || 1} (${it.linePoints ?? ((it.driverPoints || 0) * (it.qty || 1))}ن)`).join("، ")
-        : (o.items || []).join("، ");
-      const pts = Number(o.totalPoints ?? o.awardedPoints ?? 0);
-      return `
-        <tr>
-          <td>${o.phone}</td>
-          <td>${itemsText}<br><span class="pts-badge">نقاط الطلب: ${pts} (${formatDzd(pts)} دج)</span></td>
-          <td>${o.total} دج</td>
-          <td dir="ltr">${o.time}</td>
-          <td>${o.status}</td>
-          <td>${o.status !== "completed" ? `<button class="ok" onclick="completeOrder('${id}','${o.phone}')">تأكيد + ${pts}ن</button>` : `مكتمل (${o.awardedPoints ?? pts}ن)`}</td>
-        </tr>
-      `;
-    }).join("");
+    ordersCache = s.val() || {};
+    let ringAdmin = false;
+    let ringDriver = false;
+
+    Object.entries(ordersCache).forEach(([id, o]) => {
+      if (o.status === "new" && !knownNewOrderIds.has(id)) {
+        knownNewOrderIds.add(id);
+        if (initialOrdersLoaded && adminAuthenticated) ringAdmin = true;
+      }
+      if (o.status === "ready" && !knownReadyOrderIds.has(id)) {
+        knownReadyOrderIds.add(id);
+        if (initialOrdersLoaded && currentUser && o.phone === currentUser.phone) ringDriver = true;
+      }
+    });
+    initialOrdersLoaded = true;
+
+    if (ringAdmin) playRingTone("admin");
+    if (ringDriver) playRingTone("driver");
+
+    renderOrdersTable();
+    renderWeeklyAndDailyReports();
+    renderDriverOrdersAndRedeems();
   });
 
   onValue(ref(db, "redeems"), (s) => {
-    const d = s.val() || {};
-    document.getElementById("redeemsTable").innerHTML = Object.entries(d).map(([id, r]) => {
+    redeemsCache = s.val() || {};
+    renderDriverOrdersAndRedeems();
+    document.getElementById("redeemsTable").innerHTML = Object.entries(redeemsCache).map(([id, r]) => {
       const pts = Number(r.points || 0);
       const dzdShown = r.status === "paid" && r.paidDzd !== undefined
         ? Number(r.paidDzd).toLocaleString("fr-DZ")
@@ -704,7 +958,7 @@
         <td dir="ltr">${r.time || "-"}</td>
         <td>
           ${r.status === "paid"
-            ? `<span class="dzd-badge">مدفوع (${r.deductedPoints ?? pts}ن = ${dzdShown} دج)</span><br><small dir="ltr">تاريخ الصرف: ${r.paidAt || "-"}</small>`
+            ? `<span class="dzd-badge">مدفوع (${r.deductedPoints ?? pts}ن = ${dzdShown} دج)</span><br><small dir="ltr">وقت الصرف: ${r.paidAt || "-"}</small>`
             : r.status === "rejected"
               ? `مرفوض<br><small dir="ltr">${r.rejectedAt || ""}</small>`
               : "قيد الانتظار"}
