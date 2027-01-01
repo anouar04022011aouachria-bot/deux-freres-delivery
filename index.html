@@ -8,7 +8,7 @@
     :root { --bg:#0f172a; --card:#1e293b; --acc:#f59e0b; --ok:#10b981; --bad:#ef4444; --txt:#f8fafc; }
     * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
     body { margin:0; background:var(--bg); color:var(--txt); padding:14px; }
-    .box { max-width:1050px; margin:0 auto; }
+    .box { max-width:1080px; margin:0 auto; }
     .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; }
     .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
     .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
@@ -30,13 +30,12 @@
     .order-box { border-radius:10px; padding:10px; margin-bottom:8px; background:#0f172a; transition:0.2s; }
     .order-new { border:2px solid #f59e0b; box-shadow:0 0 10px rgba(245,158,11,0.25); }
     .order-ready { border:2px solid #10b981; background:#052e22; box-shadow:0 0 12px rgba(16,185,129,0.35); }
-    .order-done { border:1px solid #334155; opacity:0.85; }
     tr.row-new td { background:rgba(245,158,11,0.14); border-top:2px solid #f59e0b; border-bottom:2px solid #f59e0b; }
     tr.row-ready td { background:rgba(16,185,129,0.14); border-top:2px solid #10b981; border-bottom:2px solid #10b981; }
 
     /* نافذة بروفايل السائق */
     .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.75); display:flex; align-items:center; justify-content:center; padding:14px; z-index:999; }
-    .modal-card { background:var(--card); border:1px solid #475569; border-radius:14px; max-width:760px; width:100%; max-height:88vh; overflow-y:auto; padding:16px; }
+    .modal-card { background:var(--card); border:1px solid #475569; border-radius:14px; max-width:820px; width:100%; max-height:88vh; overflow-y:auto; padding:16px; }
     .link-name { color:#fde68a; text-decoration:underline; cursor:pointer; font-weight:700; }
     .stat-card { background:#0f172a; border:1px solid #334155; border-radius:10px; padding:10px 14px; flex:1; min-width:150px; }
   </style>
@@ -101,10 +100,14 @@
       <div id="menuGrid" class="grid"></div>
 
       <div class="card" style="background:#0f172a; margin-top:12px;">
-        <h4>السلة وطلب الاستبدال</h4>
-        <div id="cartList">السلة فارغة</div>
+        <div class="row" style="justify-content:space-between;">
+          <h4 style="margin:0;">السلة وطلب الاستبدال</h4>
+          <span id="editingOrderBadge" class="pts-badge hidden">وضع تعديل طلبية قائمة</span>
+        </div>
+        <div id="cartList" style="margin-top:8px;">السلة فارغة</div>
         <div class="row" style="margin-top:10px;">
-          <button class="ok" onclick="submitOrder()">إرسال الطلب</button>
+          <button id="submitOrderBtn" class="ok" onclick="submitOrder()">إرسال الطلب</button>
+          <button id="cancelEditBtn" class="bad hidden" onclick="cancelEditOrder()">إلغاء التعديل</button>
           <input id="redeemAmountInput" type="number" min="1" placeholder="نقاط للاستبدال (اتركه فارغًا للكل)" style="width:240px;" />
           <button class="sec" onclick="requestRedeem()">طلب استبدال النقاط</button>
         </div>
@@ -113,7 +116,7 @@
     </div>
   </div>
 
-  <!-- لوحة الإدارة (مخفية افتراضيًا وتُفتح عبر ?admin=1 أو 5 نقرات على الشعار) -->
+  <!-- لوحة الإدارة -->
   <div id="adminView" class="hidden">
     <div id="adminLoginCard" class="card">
       <h3>دخول الإدارة</h3>
@@ -202,9 +205,18 @@
       </div>
 
       <div class="card">
-        <h3>طلبات استبدال النقاط</h3>
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <h3 style="margin:0;">طلبات استبدال النقاط (اليوم فقط افتراضيًا)</h3>
+          <div class="row">
+            <label for="redeemDateFilter">التاريخ:</label>
+            <input id="redeemDateFilter" type="date" onchange="renderRedeemsTable()" />
+            <button class="sec" onclick="resetRedeemDateToday()">اليوم</button>
+            <button class="sec" onclick="showAllRedeemsDates()">كل الأيام</button>
+            <span id="dailyRedeemsSummary" class="dzd-badge"></span>
+          </div>
+        </div>
         <table>
-          <thead><tr><th>الهاتف</th><th>النقاط والقيمة</th><th>تاريخ ووقت الطلب</th><th>الحالة وتاريخ ووقت الصرف</th><th>إجراء</th></tr></thead>
+          <thead><tr><th>السائق / الهاتف</th><th>النقاط والقيمة</th><th>تاريخ ووقت الطلب</th><th>الحالة وتاريخ ووقت الصرف</th><th>إجراء</th></tr></thead>
           <tbody id="redeemsTable"></tbody>
         </table>
       </div>
@@ -220,10 +232,17 @@
       <button class="bad" onclick="closeDriverProfile()">إغلاق ×</button>
     </div>
     <div id="profileModalStats" class="row" style="margin:12px 0;"></div>
+
     <h4>سجل طلبيات السائق</h4>
-    <table>
+    <table style="margin-bottom:14px;">
       <thead><tr><th>التاريخ والوقت</th><th>الأصناف</th><th>المجموع</th><th>النقاط</th><th>الحالة</th></tr></thead>
       <tbody id="profileModalOrders"></tbody>
+    </table>
+
+    <h4>سجل استبدال النقاط للسائق</h4>
+    <table>
+      <thead><tr><th>وقت الطلب</th><th>النقاط</th><th>القيمة بالدينار</th><th>الحالة ووقت الصرف</th></tr></thead>
+      <tbody id="profileModalRedeems"></tbody>
     </table>
   </div>
 </div>
@@ -258,10 +277,12 @@
   let ordersCache = {};
   let redeemsCache = {};
   let cart = [];
+  let editingOrderId = null;
   let pointRate = 10;
   let adminConfigCache = null;
   let adminAuthenticated = false;
   let showAllDates = false;
+  let showAllRedeemDates = false;
 
   // إدارة التنبيهات الصوتية
   let audioCtx = null;
@@ -281,11 +302,12 @@
   const dateTime24 = () => `${todayISO()} ${now24()}`;
   const cleanPhone = (p) => (p || "").replace(/\D/g, "");
   const formatDzd = (pts, rate = pointRate) => (Number(pts || 0) * Number(rate || 0)).toLocaleString("fr-DZ");
+  const extractDay = (obj) => obj?.date || (obj?.time ? String(obj.time).slice(0, 10) : "");
 
   document.getElementById("orderDateFilter").value = todayISO();
+  document.getElementById("redeemDateFilter").value = todayISO();
   setInterval(() => { document.getElementById("clock24").textContent = now24(); }, 1000);
 
-  // تشغيل نغمة رنين واضحة عبر Web Audio API دون الحاجة لملفات خارجية
   function playRingTone(type = "admin") {
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -411,6 +433,8 @@
     localStorage.removeItem(DRIVER_SESSION_KEY);
     currentUser = null;
     cart = [];
+    editingOrderId = null;
+    updateEditModeUI();
     renderCart();
     document.getElementById("userApp").classList.add("hidden");
     document.getElementById("authCard").classList.remove("hidden");
@@ -439,7 +463,7 @@
     if (!myOrders.length) {
       box.innerHTML = "";
     } else {
-      box.innerHTML = `<h4>طلبياتك الجارية</h4>` + myOrders.map(([, o]) => {
+      box.innerHTML = `<h4>طلبياتك الجارية</h4>` + myOrders.map(([id, o]) => {
         const isReady = o.status === "ready";
         const itemsTxt = Array.isArray(o.items) ? o.items.map(i => `${i.name} ×${i.qty || 1}`).join("، ") : "";
         return `
@@ -448,7 +472,13 @@
               <strong>${isReady ? "✅ طلبيتك جاهزة للاستلام الآن!" : "⏳ قيد التحضير في المحل"}</strong>
               <span class="badge" dir="ltr">${o.time || ""}</span>
             </div>
-            <div style="margin-top:6px;">${itemsTxt} — <strong>${o.total} دج</strong> | <span class="pts-badge">${o.totalPoints || 0} نقطة</span></div>
+            <div style="margin:6px 0;">${itemsTxt} — <strong>${o.total} دج</strong> | <span class="pts-badge">${o.totalPoints || 0} نقطة</span></div>
+            ${!isReady ? `
+              <div class="row">
+                <button class="sec" onclick="startEditOrder('${id}')">تعديل الطلب ✏️</button>
+                <button class="bad" onclick="cancelDriverOrder('${id}')">إلغاء الطلب ❌</button>
+              </div>
+            ` : `<small style="color:#a7f3d0;">الطلبية جاهزة، لا يمكن تعديلها أو إلغاؤها الآن.</small>`}
           </div>
         `;
       }).join("");
@@ -471,6 +501,46 @@
       }).join("");
     }
   }
+
+  function updateEditModeUI() {
+    const isEditing = Boolean(editingOrderId);
+    document.getElementById("editingOrderBadge").classList.toggle("hidden", !isEditing);
+    document.getElementById("cancelEditBtn").classList.toggle("hidden", !isEditing);
+    document.getElementById("submitOrderBtn").textContent = isEditing ? "حفظ تعديل الطلب ✅" : "إرسال الطلب";
+  }
+
+  window.startEditOrder = (orderId) => {
+    const o = ordersCache[orderId];
+    if (!o || o.status !== "new") return alert("لا يمكن تعديل هذه الطلبية بعد تجهيزها");
+    editingOrderId = orderId;
+    cart = Array.isArray(o.items)
+      ? o.items.map(it => ({
+          id: it.id,
+          name: it.name,
+          price: Number(it.price || 0),
+          driverPoints: Number(it.driverPoints || 0),
+          qty: Number(it.qty || 1)
+        }))
+      : [];
+    updateEditModeUI();
+    renderCart();
+    document.getElementById("cartList").scrollIntoView({ behavior: "smooth" });
+  };
+
+  window.cancelEditOrder = () => {
+    editingOrderId = null;
+    cart = [];
+    updateEditModeUI();
+    renderCart();
+  };
+
+  window.cancelDriverOrder = async (orderId) => {
+    const o = ordersCache[orderId];
+    if (!o || o.status !== "new") return alert("لا يمكن إلغاء هذه الطلبية بعد تجهيزها");
+    if (!confirm("هل تريد إلغاء هذه الطلبية؟")) return;
+    await remove(ref(db, `orders/${orderId}`));
+    if (editingOrderId === orderId) cancelEditOrder();
+  };
 
   window.toggleAvail = async () => {
     if (!currentUser) return;
@@ -540,6 +610,25 @@
       driverPoints: i.driverPoints, linePoints: i.driverPoints * i.qty
     }));
 
+    if (editingOrderId) {
+      const existing = ordersCache[editingOrderId];
+      if (!existing || existing.status !== "new") {
+        cancelEditOrder();
+        return alert("تم تجهيز الطلبية بالفعل ولا يمكن تعديلها الآن");
+      }
+      await update(ref(db, `orders/${editingOrderId}`), {
+        items: itemsSnapshot,
+        total,
+        totalPoints,
+        editedAt: dateTime24()
+      });
+      editingOrderId = null;
+      cart = [];
+      updateEditModeUI();
+      renderCart();
+      return alert("تم حفظ تعديلات الطلبية بنجاح");
+    }
+
     await push(ref(db, "orders"), {
       phone: currentUser.phone,
       driverName: (usersCache[currentUser.phone]?.name || currentUser.name || ""),
@@ -573,6 +662,7 @@
       rateAtRequest: pointRate,
       dzdValue: dzdEstimate,
       status: "pending",
+      date: todayISO(),
       time: dateTime24()
     });
     document.getElementById("redeemAmountInput").value = "";
@@ -678,12 +768,13 @@
     await update(ref(db, `users/${phone}`), { pinHash: await hashText(p) });
   };
 
-  // بروفايل السائق
+  // بروفايل السائق (يعرض معلوماته + طلبياته + سجل استبدال النقاط)
   window.openDriverProfile = (phone) => {
     const u = usersCache[phone];
     if (!u) return;
     const pts = Number(u.points || 0);
     const driverOrders = Object.values(ordersCache).filter(o => o.phone === phone).reverse();
+    const driverRedeems = Object.values(redeemsCache).filter(r => r.phone === phone).reverse();
 
     document.getElementById("profileModalTitle").textContent = `بروفايل السائق: ${u.name} (${u.phone})`;
     document.getElementById("profileModalStats").innerHTML = `
@@ -707,12 +798,26 @@
         }).join("")
       : `<tr><td colspan="5">لا توجد طلبيات مسجلة لهذا السائق بعد</td></tr>`;
 
+    document.getElementById("profileModalRedeems").innerHTML = driverRedeems.length
+      ? driverRedeems.map(r => {
+          const rPts = Number(r.points || 0);
+          const dzd = r.status === "paid" && r.paidDzd !== undefined
+            ? Number(r.paidDzd).toLocaleString("fr-DZ")
+            : formatDzd(rPts, r.rateAtRequest ?? pointRate);
+          return `<tr>
+            <td dir="ltr">${r.time || "-"}</td>
+            <td>${rPts} نقطة</td>
+            <td>${dzd} دج</td>
+            <td>${r.status === "paid" ? `✅ مدفوع (<span dir="ltr">${r.paidAt || "-"}</span>)` : r.status === "rejected" ? "❌ مرفوض" : "⏳ قيد الانتظار"}</td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="4">لا توجد عمليات استبدال نقاط لهذا السائق بعد</td></tr>`;
+
     document.getElementById("driverProfileModal").classList.remove("hidden");
   };
 
   window.closeDriverProfile = () => document.getElementById("driverProfileModal").classList.add("hidden");
 
-  // زر جاهزية الطلبية (يُظهرها بالأخضر ويرن هاتف السائق)
   window.markOrderReady = async (id) => {
     await update(ref(db, `orders/${id}`), { status: "ready", readyAt: dateTime24() });
   };
@@ -742,6 +847,27 @@
       u.updatedAt = completionTime;
       return u;
     });
+  };
+
+  // حذف طلبية من سجل الإدارة (مع خصم نقاطها إذا كانت مكتملة مسبقًا)
+  window.deleteAdminOrder = async (id) => {
+    const o = ordersCache[id];
+    if (!o) return;
+    const msg = o.status === "completed"
+      ? "هذه الطلبية مكتملة؛ حذفها سيزيلها من السجل ويخصم نقاطها من السائق. هل تؤكد الحذف؟"
+      : "هل تريد حذف هذه الطلبية من السجل نهائيًا؟";
+    if (!confirm(msg)) return;
+
+    if (o.status === "completed" && o.phone) {
+      const ptsToRollback = Number(o.awardedPoints ?? o.totalPoints ?? 0);
+      await runTransaction(ref(db, `users/${o.phone}`), (u) => {
+        if (!u) return u;
+        u.points = Math.max(0, Number(u.points || 0) - ptsToRollback);
+        u.ordersCount = Math.max(0, Number(u.ordersCount || 0) - 1);
+        return u;
+      });
+    }
+    await remove(ref(db, `orders/${id}`));
   };
 
   window.payRedeem = async (id, phone) => {
@@ -788,6 +914,17 @@
     renderOrdersTable();
   };
 
+  window.resetRedeemDateToday = () => {
+    showAllRedeemDates = false;
+    document.getElementById("redeemDateFilter").value = todayISO();
+    renderRedeemsTable();
+  };
+
+  window.showAllRedeemsDates = () => {
+    showAllRedeemDates = true;
+    renderRedeemsTable();
+  };
+
   function renderWeeklyAndDailyReports() {
     const allOrders = Object.values(ordersCache);
     const today = todayISO();
@@ -795,10 +932,8 @@
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
     const weekStartISO = `${sevenDaysAgo.getFullYear()}-${pad2(sevenDaysAgo.getMonth() + 1)}-${pad2(sevenDaysAgo.getDate())}`;
 
-    const getOrderDay = (o) => o.date || (o.time ? String(o.time).slice(0, 10) : "");
-
-    const weekOrders = allOrders.filter(o => getOrderDay(o) >= weekStartISO);
-    const todayOrders = allOrders.filter(o => getOrderDay(o) === today);
+    const weekOrders = allOrders.filter(o => extractDay(o) >= weekStartISO);
+    const todayOrders = allOrders.filter(o => extractDay(o) === today);
 
     const weekTotalDzd = weekOrders.reduce((s, o) => s + Number(o.total || 0), 0);
     const weekTotalPts = weekOrders.reduce((s, o) => s + Number(o.awardedPoints ?? o.totalPoints ?? 0), 0);
@@ -813,10 +948,8 @@
 
   window.renderOrdersTable = () => {
     const selectedDate = document.getElementById("orderDateFilter").value || todayISO();
-    const getOrderDay = (o) => o.date || (o.time ? String(o.time).slice(0, 10) : "");
-
     const entries = Object.entries(ordersCache)
-      .filter(([, o]) => showAllDates || getOrderDay(o) === selectedDate)
+      .filter(([, o]) => showAllDates || extractDay(o) === selectedDate)
       .reverse();
 
     const daySum = entries.reduce((s, [, o]) => s + Number(o.total || 0), 0);
@@ -834,16 +967,53 @@
       return `
         <tr class="${rowClass}">
           <td><strong>${driverName}</strong><br><small>${o.phone}</small></td>
-          <td>${itemsText}<br><span class="pts-badge">نقاط الطلب: ${pts} (${formatDzd(pts)} دج)</span></td>
+          <td>${itemsText}<br><span class="pts-badge">نقاط الطلب: ${pts} (${formatDzd(pts)} دج)</span>${o.editedAt ? `<br><small style="color:#fde68a;">عُدّل: ${o.editedAt}</small>` : ""}</td>
           <td>${o.total} دج</td>
           <td dir="ltr">${o.time}</td>
           <td>${o.status === "new" ? "🟠 طلب جديد" : o.status === "ready" ? "🟢 جاهز للسائق" : "✅ مكتمل"}</td>
           <td class="row">
             ${o.status === "new" ? `<button onclick="markOrderReady('${id}')">جاهزة للتسليم 🔔</button>` : ""}
             ${o.status !== "completed" ? `<button class="ok" onclick="completeOrder('${id}','${o.phone}')">تأكيد + ${pts}ن</button>` : `مكتمل (${o.awardedPoints ?? pts}ن)`}
+            <button class="bad" onclick="deleteAdminOrder('${id}')">حذف 🗑️</button>
           </td>
         </tr>
       `;
+    }).join("");
+  };
+
+  window.renderRedeemsTable = () => {
+    const selectedDate = document.getElementById("redeemDateFilter").value || todayISO();
+    const entries = Object.entries(redeemsCache)
+      .filter(([, r]) => showAllRedeemDates || extractDay(r) === selectedDate)
+      .reverse();
+
+    document.getElementById("dailyRedeemsSummary").textContent =
+      `${showAllRedeemDates ? "كل الأيام" : selectedDate}: ${entries.length} طلب استبدال`;
+
+    document.getElementById("redeemsTable").innerHTML = entries.map(([id, r]) => {
+      const pts = Number(r.points || 0);
+      const driverName = usersCache[r.phone]?.name || "";
+      const dzdShown = r.status === "paid" && r.paidDzd !== undefined
+        ? Number(r.paidDzd).toLocaleString("fr-DZ")
+        : formatDzd(pts, r.rateAtRequest ?? pointRate);
+      return `
+      <tr>
+        <td><strong>${driverName}</strong><br><small>${r.phone}</small></td>
+        <td><strong>${pts} نقطة</strong><br><span class="dzd-badge">${dzdShown} دج</span></td>
+        <td dir="ltr">${r.time || "-"}</td>
+        <td>
+          ${r.status === "paid"
+            ? `<span class="dzd-badge">مدفوع (${r.deductedPoints ?? pts}ن = ${dzdShown} دج)</span><br><small dir="ltr">وقت الصرف: ${r.paidAt || "-"}</small>`
+            : r.status === "rejected"
+              ? `مرفوض<br><small dir="ltr">${r.rejectedAt || ""}</small>`
+              : "قيد الانتظار"}
+        </td>
+        <td class="row">
+          ${r.status === "pending"
+            ? `<button class="ok" onclick="payRedeem('${id}','${r.phone}')">صرف وخصم</button><button class="bad" onclick="rejectRedeem('${id}')">رفض</button>`
+            : "-"}
+        </td>
+      </tr>`;
     }).join("");
   };
 
@@ -946,30 +1116,7 @@
   onValue(ref(db, "redeems"), (s) => {
     redeemsCache = s.val() || {};
     renderDriverOrdersAndRedeems();
-    document.getElementById("redeemsTable").innerHTML = Object.entries(redeemsCache).map(([id, r]) => {
-      const pts = Number(r.points || 0);
-      const dzdShown = r.status === "paid" && r.paidDzd !== undefined
-        ? Number(r.paidDzd).toLocaleString("fr-DZ")
-        : formatDzd(pts, r.rateAtRequest ?? pointRate);
-      return `
-      <tr>
-        <td>${r.phone}</td>
-        <td><strong>${pts} نقطة</strong><br><span class="dzd-badge">${dzdShown} دج</span></td>
-        <td dir="ltr">${r.time || "-"}</td>
-        <td>
-          ${r.status === "paid"
-            ? `<span class="dzd-badge">مدفوع (${r.deductedPoints ?? pts}ن = ${dzdShown} دج)</span><br><small dir="ltr">وقت الصرف: ${r.paidAt || "-"}</small>`
-            : r.status === "rejected"
-              ? `مرفوض<br><small dir="ltr">${r.rejectedAt || ""}</small>`
-              : "قيد الانتظار"}
-        </td>
-        <td class="row">
-          ${r.status === "pending"
-            ? `<button class="ok" onclick="payRedeem('${id}','${r.phone}')">صرف وخصم</button><button class="bad" onclick="rejectRedeem('${id}')">رفض</button>`
-            : "-"}
-        </td>
-      </tr>`;
-    }).join("");
+    renderRedeemsTable();
   });
 
   restoreDriverSession();
